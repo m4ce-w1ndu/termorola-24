@@ -14,16 +14,16 @@
 # Between draft and publish: install the zip on the phone (see docs/RELEASING.md) and check it.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"
-V=lineage-22.2; S=$ROOT/src/$V; DEVICE=amami
+V=lineage-24.0; S=$ROOT/src/$V; DEVICE=amami
 LOG=$ROOT/out/activity.log; mkdir -p out
-REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || echo m4ce-w1ndu/termorola)
+REPO=$(gh repo view m4ce-w1ndu/termorola-24 --json nameWithOwner -q .nameWithOwner 2>/dev/null || echo m4ce-w1ndu/termorola-24)
 # Parallel jobs: one per 2.5 GB of RAM, at most one per CPU (the desktop ran -j12 with 31 GB fine;
 # that gives 12 there). Only the R8 (Java) steps are heavy, up to 4 GB each, so small machines can
 # thrash if many run at once: the 14 GB laptop needs TERMOROLA_JOBS=3. TERMOROLA_JOBS overrides.
 JOBS=${TERMOROLA_JOBS:-$(awk -v c="$(nproc)" '/MemTotal/ {j=int($2/1024/1024/2.5); if (j<2) j=2; if (j>c) j=c; print j}' /proc/meminfo)}
 box() { distrobox enter bonsai-build -- bash -c "cd '$ROOT' && $*"; }
 say() { echo; echo "$(date '+%F %T') ==== monthly: $*"; }
-spl() { grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' "$S/build/release/flag_values/bp1a/RELEASE_PLATFORM_SECURITY_PATCH.textproto" 2>/dev/null || true; }
+spl() { grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' "$S/build/release/flag_values/cp2a/RELEASE_PLATFORM_SECURITY_PATCH.textproto" 2>/dev/null || true; }
 projects() { cat "$ROOT/patches/rom/$V/projects.txt"; }
 
 do_sync() {
@@ -56,20 +56,20 @@ do_sync() {
   git -C "$RC" add -A overlay-termorola
   git -C "$RC" diff --cached --quiet || git -C "$RC" commit -qm "rhine-common: regenerate Termorola string overlay"
   say "export rebased patches"; scripts/export-patches.sh
-  git add -A patches && { git diff --cached --quiet || git commit -qm "patches: rebased onto LineageOS 22.2 (security patch ${NEW:-?})"; }
+  git add -A patches && { git diff --cached --quiet || git commit -qm "patches: rebased onto LineageOS 24.0 (security patch ${NEW:-?})"; }
 }
 
 do_build() {
   local ver=$1
   say "release build $ver (-j$JOBS)"
-  box "TERMOROLA_RELEASE=1 scripts/build22.sh -j$JOBS target-files-package otatools"
-  say "sign $ver"; box "scripts/release22.sh $ver"
+  box "TERMOROLA_RELEASE=1 scripts/build24.sh -j$JOBS target-files-package otatools"
+  say "sign $ver"; box "scripts/release24.sh $ver"
 }
 
 meta() { unzip -p "$1" META-INF/com/android/metadata | sed -n "s/^$2=//p"; }
 
 do_draft() {
-  local ver=$1 rel=$ROOT/out/release/$1 name=termorola-22.2-$1-$DEVICE tag=22.2-$1
+  local ver=$1 rel=$ROOT/out/release/24.0-$1 name=termorola-24.0-$1-$DEVICE tag=24.0-$1
   [ -f "$rel/$name.zip" ] || { echo "no $rel/$name.zip: run build first"; exit 1; }
   (cd "$rel" && sha256sum -c SHA256SUMS)
   local zip=$rel/$name.zip ts spl type
@@ -86,12 +86,12 @@ with open(zip, "rb") as f:
     for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
 print(json.dumps({"response": [{"datetime": int(ts), "filename": os.path.basename(zip),
     "id": h.hexdigest(), "romtype": rtype, "size": os.path.getsize(zip), "url": url,
-    "version": "22.2"}]}, indent=2))
+    "version": "24.0"}]}, indent=2))
 EOF
   cat "updater/$DEVICE.json.next"
   say "draft GitHub release $tag"
   cat > "$rel/NOTES.md" <<EOF
-Termorola 22.2 for the Sony Xperia Z1 Compact (amami), Android security patch **$spl**.
+Termorola 24.0 (Android 17) for the Sony Xperia Z1 Compact (amami), Android security patch **$spl**.
 
 **First install** (erases the phone): follow the
 [installation guide](https://github.com/$REPO/blob/main/docs/INSTALL.md). In short: unlocked
@@ -105,20 +105,20 @@ Only for the Sony Xperia Z1 Compact (D5503, amami).
 
 Checksums: SHA256SUMS. Signed with the Termorola release key.
 EOF
-  gh release create "$tag" --repo "$REPO" --draft --title "Termorola 22.2 · $ver" --notes-file "$rel/NOTES.md" \
+  gh release create "$tag" --repo "$REPO" --draft --title "Termorola 24.0 · $ver" --notes-file "$rel/NOTES.md" \
     "$zip" "$rel/$name-recovery.img" "$rel/$name-boot.img" "$rel/SHA256SUMS"
   echo "draft ready: gh release view $tag --repo $REPO --web   (test the zip, then: scripts/monthly.sh publish $ver)"
 }
 
 do_publish() {
-  local ver=$1 tag=22.2-$1
+  local ver=$1 tag=24.0-$1
   [ -f "updater/$DEVICE.json.next" ] || { echo "no updater/$DEVICE.json.next: run draft first"; exit 1; }
   say "publish $tag"
   gh release edit "$tag" --repo "$REPO" --draft=false --latest
   mv "updater/$DEVICE.json.next" "updater/$DEVICE.json"
   scripts/export-patches.sh
-  git add -A updater patches && git commit -qm "release 22.2-$ver" && git push
-  echo "published; phones on Termorola will offer $tag in the Updater"
+  git add -A updater patches && git commit -qm "release 24.0-$ver" && git push termorola-24 termorola-24:main
+  echo "published; phones on Termorola 24 will offer $tag in the Updater"
 }
 
 cmd=${1:-}; ver=${2:-$(date +%Y%m%d)}

@@ -1,0 +1,33 @@
+From c86346578363997f95a6770b573cf0e436965535 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 09:48:12 +0100
+Subject: [PATCH] power: link libpower_msm8974 into
+ android.hardware.power-service-qti
+
+LineageOS 24.0 migrated vendor/qcom/opensource/power from Android.mk to
+Android.bp and dropped LOCAL_WHOLE_STATIC_LIBRARIES += BOARD_POWER_CUSTOM_BOARD_LIB.
+As a result power_hint_override stayed the weak no-op stub on msm8974 and
+all touch/launch CPU boosts silently failed (libqti-perfd-client.so lacks
+perf_hint). Link libpower_msm8974 via whole_static_libs on msm8974.
+
+Change-Id: I9f2db88cf6ae1e7a58f7fc7159b5b2207b504470
+---
+ Android.bp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/Android.bp b/Android.bp
+index dd8d461..9d8c9cd 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -80,6 +80,11 @@ cc_binary {
+         default: [],
+     }),
+ 
++    whole_static_libs: select(soong_config_variable("ANDROID", "target_board_platform"), {
++        "msm8974": ["libpower_msm8974"],
++        default: [],
++    }),
++
+     static_libs: select(soong_config_variable("qtipower", "mode_ext_lib"), {
+         any @ lib: [lib],
+         default: [],

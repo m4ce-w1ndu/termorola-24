@@ -1,0 +1,105 @@
+From df9498a7a4261509e65efcb8dbbf307f1c9440e6 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 09:48:12 +0100
+Subject: [PATCH] msm8974-common: force-disable Android 17 blurs and tune
+ SurfaceFlinger
+
+Explicitly disable SurfaceFlinger, SystemUI, and Launcher3 blurs via
+properties, framework/SystemUI config overlays (config_enableAppLaunchBlur,
+config_enableBlurExpansion, config_supportBlurredWallpaper,
+config_translucentStandalonePowerMenu), and zeroed blur radii dimens.
+Also enable debug.sf.latch_unsignaled=1 and disable HDR/wide-color/refresh
+content detection on the fixed 60 Hz SDR Adreno 330 display.
+---
+ .../frameworks/base/core/res/res/values/config.xml   |  4 ++++
+ .../base/packages/SystemUI/res/values/config.xml     |  4 ++++
+ .../base/packages/SystemUI/res/values/dimens.xml     | 12 ++++++++++++
+ .../packages/apps/Launcher3/res/values/dimens.xml    |  7 +++++++
+ systemprop.mk                                        | 11 ++++++++++-
+ 5 files changed, 37 insertions(+), 1 deletion(-)
+ create mode 100644 overlay/packages/apps/Launcher3/res/values/dimens.xml
+
+diff --git a/overlay/frameworks/base/core/res/res/values/config.xml b/overlay/frameworks/base/core/res/res/values/config.xml
+index 96a4f14..346cac6 100644
+--- a/overlay/frameworks/base/core/res/res/values/config.xml
++++ b/overlay/frameworks/base/core/res/res/values/config.xml
+@@ -180,6 +180,10 @@
+     <!-- Disable rounded corners on windows to improve graphics performance -->
+     <bool name="config_supportsRoundedCornersOnWindows">false</bool>
+ 
++    <!-- Force-disable Android 17 blur effects on Adreno 330 -->
++    <bool name="config_enableAppLaunchBlur">false</bool>
++    <bool name="config_enableBlurExpansion">false</bool>
++
+     <!-- Values for GPS configuration -->
+     <string-array translatable="false" name="config_gpsParameters">
+         <item>XTRA_SERVER_1=https://xtrapath1.izatcloud.net/xtra3grc.bin</item>
+diff --git a/overlay/frameworks/base/packages/SystemUI/res/values/config.xml b/overlay/frameworks/base/packages/SystemUI/res/values/config.xml
+index 578c4fd..e94be82 100644
+--- a/overlay/frameworks/base/packages/SystemUI/res/values/config.xml
++++ b/overlay/frameworks/base/packages/SystemUI/res/values/config.xml
+@@ -22,4 +22,8 @@
+     <!-- Force Low quality on screen record for legacy devices -->
+     <bool name="config_screenRecordforceLowQuality">true</bool>
+ 
++    <!-- Force-disable Android 17 SystemUI wallpaper & power-menu blur -->
++    <bool name="config_supportBlurredWallpaper">false</bool>
++    <bool name="config_translucentStandalonePowerMenu">false</bool>
++
+ </resources>
+diff --git a/overlay/frameworks/base/packages/SystemUI/res/values/dimens.xml b/overlay/frameworks/base/packages/SystemUI/res/values/dimens.xml
+index d2866dd..3556129 100644
+--- a/overlay/frameworks/base/packages/SystemUI/res/values/dimens.xml
++++ b/overlay/frameworks/base/packages/SystemUI/res/values/dimens.xml
+@@ -2,4 +2,16 @@
+ 
+ <resources>
+     <dimen name="rounded_corner_content_padding">0dp</dimen>
++
++    <!-- Force-disable all Android 17 SystemUI blur radii on Adreno 330 -->
++    <dimen name="min_window_blur_radius">0px</dimen>
++    <dimen name="max_window_blur_radius">0px</dimen>
++    <dimen name="max_shade_content_blur_radius">0px</dimen>
++    <dimen name="max_shade_window_blur_radius">0px</dimen>
++    <dimen name="global_actions_blur_radius">0dp</dimen>
++    <dimen name="bottomsheet_blur_radius">0dp</dimen>
++    <dimen name="volume_dialog_background_surface_blur_radius">0dp</dimen>
++    <dimen name="keyguard_shortcuts_blur_radius">0dp</dimen>
++    <dimen name="fingerprint_icon_blur_radius">0dp</dimen>
++    <dimen name="notification_background_blur_radius">0dp</dimen>
+ </resources>
+diff --git a/overlay/packages/apps/Launcher3/res/values/dimens.xml b/overlay/packages/apps/Launcher3/res/values/dimens.xml
+new file mode 100644
+index 0000000..0ebd55a
+--- /dev/null
++++ b/overlay/packages/apps/Launcher3/res/values/dimens.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++
++<resources>
++    <!-- Force-disable Android 17 Launcher3 folder & popup blur radii on Adreno 330 -->
++    <dimen name="folder_blur_radius">0dp</dimen>
++    <dimen name="popup_blur_radius">0dp</dimen>
++</resources>
+diff --git a/systemprop.mk b/systemprop.mk
+index b1c380a..90dd097 100644
+--- a/systemprop.mk
++++ b/systemprop.mk
+@@ -48,7 +48,16 @@ PRODUCT_PROPERTY_OVERRIDES += \
+     ro.surface_flinger.vsync_event_phase_offset_ns=2000000 \
+     ro.surface_flinger.vsync_sf_event_phase_offset_ns=6000000 \
+     dev.pm.dyn_samplingrate=1 \
+-    debug.hwui.use_buffer_age=false
++    debug.hwui.use_buffer_age=false \
++    debug.sf.latch_unsignaled=1 \
++    ro.surface_flinger.has_HDR_display=false \
++    ro.surface_flinger.has_wide_color_display=false \
++    ro.surface_flinger.protected_contents=false \
++    ro.surface_flinger.use_content_detection_for_refresh_rate=false \
++    ro.surface_flinger.supports_background_blur=0 \
++    ro.sf.blurs_are_expensive=1 \
++    persist.sysui.disableBlur=true \
++    ro.launcher.blur.appLaunch=0
+ 
+ # OpenGL ES 3.0
+ PRODUCT_PROPERTY_OVERRIDES += \

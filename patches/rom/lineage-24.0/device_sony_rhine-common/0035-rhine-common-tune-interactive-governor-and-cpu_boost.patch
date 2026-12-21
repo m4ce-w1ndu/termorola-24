@@ -1,0 +1,45 @@
+From f28944197d5d971b7bd7cb2017bcbc47bfadc12a Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 09:48:12 +0100
+Subject: [PATCH] rhine-common: tune interactive governor and cpu_boost for
+ Android 17
+
+Raise interactive hispeed_freq to 1728 MHz, lower go_hispeed_load to 80,
+tighten target_loads and above_hispeed_delay, and boost input_boost to
+1497.6 MHz for 100 ms so touches, scrolling, and app opens stay responsive
+under Android 17's heavier UI workloads while still idling at 300 MHz.
+---
+ rootdir/init.qcom.power.rc | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/rootdir/init.qcom.power.rc b/rootdir/init.qcom.power.rc
+index 288243e..0047e95 100644
+--- a/rootdir/init.qcom.power.rc
++++ b/rootdir/init.qcom.power.rc
+@@ -57,11 +57,11 @@ on property:sys.boot_completed=1
+     write /sys/devices/system/cpu/cpu1/cpufreq/scaling_governor interactive
+     write /sys/devices/system/cpu/cpu2/cpufreq/scaling_governor interactive
+     write /sys/devices/system/cpu/cpu3/cpufreq/scaling_governor interactive
+-    write /sys/devices/system/cpu/cpufreq/interactive/above_hispeed_delay "19000 1400000:39000 1700000:19000"
+-    write /sys/devices/system/cpu/cpufreq/interactive/go_hispeed_load 90
+-    write /sys/devices/system/cpu/cpufreq/interactive/hispeed_freq 1497600
++    write /sys/devices/system/cpu/cpufreq/interactive/above_hispeed_delay "19000 1400000:20000 1700000:19000"
++    write /sys/devices/system/cpu/cpufreq/interactive/go_hispeed_load 80
++    write /sys/devices/system/cpu/cpufreq/interactive/hispeed_freq 1728000
+     write /sys/devices/system/cpu/cpufreq/interactive/io_is_busy 1
+-    write /sys/devices/system/cpu/cpufreq/interactive/target_loads "80 1190400:85 1497600:90 1728000:95"
++    write /sys/devices/system/cpu/cpufreq/interactive/target_loads "75 1190400:80 1497600:85 1728000:90"
+     write /sys/devices/system/cpu/cpufreq/interactive/min_sample_time 40000
+     write /sys/devices/system/cpu/cpufreq/interactive/timer_rate 20000
+     write /sys/devices/system/cpu/cpufreq/interactive/sampling_down_factor 40000
+@@ -90,8 +90,8 @@ on property:sys.boot_completed=1
+ 
+     write /sys/module/cpu_boost/parameters/boost_ms 20
+     write /sys/module/cpu_boost/parameters/sync_threshold 1497600
+-    write /sys/module/cpu_boost/parameters/input_boost_freq 1190400
+-    write /sys/module/cpu_boost/parameters/input_boost_ms 40
++    write /sys/module/cpu_boost/parameters/input_boost_freq 1497600
++    write /sys/module/cpu_boost/parameters/input_boost_ms 100
+ 
+     # Set max mA current for usb/dc charger
+     write /sys/class/power_supply/qpnp-dc/current_max 1800000
