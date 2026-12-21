@@ -16,6 +16,7 @@ hardware/qcom-caf/bt
 hardware/qcom-caf/common
 hardware/qcom-caf/msm8974/display
 hardware/ril
+packages/apps/LineageParts
 packages/modules/Connectivity
 packages/modules/adb
 system/bpf
