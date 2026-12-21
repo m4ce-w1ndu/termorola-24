@@ -1,16 +1,16 @@
 [
   {
-    "datetime": 1797842909,
+    "datetime": 1797860545,
     "type": "UNOFFICIAL",
     "version": "24.0",
     "files": [
       {
-        "filename": "termorola-24.0-20261221-amami.zip",
+        "filename": "termorola-24.0-20261221b-amami.zip",
         "os_patch_level": "2026-12-01",
         "os_sdk_level": 37,
-        "sha256": "95995a58df816379610d6a7f5c57348531e540c5f40d42da2991e3ad5797ca75",
-        "size": 917793124,
-        "url": "https://github.com/m4ce-w1ndu/termorola-24/releases/download/24.0-20261221/termorola-24.0-20261221-amami.zip"
+        "sha256": "cefe0b30bc9ff6c792211038ddbe762f07d8c9b6adc77683cbe674485ac8be14",
+        "size": 917764521,
+        "url": "https://github.com/m4ce-w1ndu/termorola-24/releases/download/24.0-20261221b/termorola-24.0-20261221b-amami.zip"
       }
     ]
   }
