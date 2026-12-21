@@ -1,0 +1,29 @@
+From 3ae7e594dcc0fe92b517418e57910eb024e5c209 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 03:21:30 +0100
+Subject: [PATCH] msm8974-common: set libui legacy_gralloc via
+ soong_config_set_bool
+
+Android 17's frameworks/native/libs/ui/Android.bp selects on
+soong_config_variable("libui", "legacy_gralloc") as a boolean; raw
+SOONG_CONFIG_libui_legacy_gralloc := true exports it as a string and fails
+Soong analysis. Use soong_config_set_bool instead.
+---
+ BoardConfigCommon.mk | 4 +---
+ 1 file changed, 1 insertion(+), 3 deletions(-)
+
+diff --git a/BoardConfigCommon.mk b/BoardConfigCommon.mk
+index 9a447b0..5e6efd5 100644
+--- a/BoardConfigCommon.mk
++++ b/BoardConfigCommon.mk
+@@ -113,9 +113,7 @@ NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
+ OVERRIDE_RS_DRIVER := libRSDriver_adreno.so
+ TARGET_USES_GRALLOC1_ADAPTER := true
+ TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS := 0x02000000U
+-SOONG_CONFIG_NAMESPACES += libui
+-SOONG_CONFIG_libui += legacy_gralloc
+-SOONG_CONFIG_libui_legacy_gralloc := true
++$(call soong_config_set_bool,libui,legacy_gralloc,true)
+ TARGET_DISABLE_POSTRENDER_CLEANUP := true
+ SF_VSYNC_EVENT_PHASE_OFFSET_NS := 5000000
+ VSYNC_EVENT_PHASE_OFFSET_NS := 7500000

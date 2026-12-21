@@ -1,0 +1,23 @@
+From 088c69bea1eea08cdef028239c1d5b560dca23dc Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 23:08:36 +0100
+Subject: [PATCH] amami: pass HOSTCC/HOSTCFLAGS/HOSTLDFLAGS for 3.4 kernel
+ headers_install
+
+---
+ BoardConfig.mk | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 927afee..2d78b26 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -32,6 +32,8 @@ TARGET_KERNEL_CONFIG := lineageos_rhine_amami_row_defconfig
+ # (src/kernel-msm8974, branch bonsai), built with GCC 4.9 outside this tree
+ # (22.2 ships no GCC) and dropped in by scripts/kernel.sh prebuilt. The source
+ # stays in kernel/sony/msm8974 for Lineage's generated uapi headers.
++# Linux 3.4 does not understand LLVM=1 or HOSTLDFLAGS, so pass HOSTCC/HOSTCFLAGS/HOSTLDFLAGS explicitly for headers_install.
++TARGET_KERNEL_ADDITIONAL_FLAGS := HOSTCC=clang HOSTCXX=clang++ HOSTCFLAGS="-I/usr/include -I/usr/include/x86_64-linux-gnu" HOSTLDFLAGS="-L/usr/lib/x86_64-linux-gnu -L/usr/lib64 -fuse-ld=lld"
+ TARGET_FORCE_PREBUILT_KERNEL := true
+ TARGET_PREBUILT_KERNEL := kernel/sony/termorola-prebuilt/zImage
+ BOARD_KERNEL_PREBUILT_DT := kernel/sony/termorola-prebuilt/dt.img

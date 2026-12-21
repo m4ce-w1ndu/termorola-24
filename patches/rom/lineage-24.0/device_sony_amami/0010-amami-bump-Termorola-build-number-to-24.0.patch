@@ -1,0 +1,19 @@
+From 83a30df2c8ed0590b7eb692ccc5e7a068b720f19 Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 20:11:08 +0100
+Subject: [PATCH] amami: bump Termorola build number to 24.0
+
+---
+ lineage_amami.mk | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lineage_amami.mk b/lineage_amami.mk
+index 10fe7f5..8040747 100644
+--- a/lineage_amami.mk
++++ b/lineage_amami.mk
+@@ -30,4 +30,4 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += \
+ # LINEAGE_VERSION and BUILD_ID are not set yet when product makefiles are read, so the date
+ # comes from the shell (UTC, like LineageOS's own build date).
+ PRODUCT_SYSTEM_PROPERTIES += \
+-    ro.build.display.id=termorola-22.2-$(shell date -u +%Y%m%d)-amami
++    ro.build.display.id=termorola-24.0-$(shell date -u +%Y%m%d)-amami

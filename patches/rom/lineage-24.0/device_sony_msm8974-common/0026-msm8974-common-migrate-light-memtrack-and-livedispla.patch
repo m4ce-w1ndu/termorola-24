@@ -1,0 +1,99 @@
+From ee2dede19de5b628575f277ac4d57ca9cac0a3ae Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 20:20:45 +0100
+Subject: [PATCH] msm8974-common: migrate light, memtrack, and livedisplay HALs
+ to AIDL
+
+---
+ hidl.mk             | 10 +++-------
+ msm8974.mk          |  2 +-
+ treble-manifest.xml | 27 ---------------------------
+ 3 files changed, 4 insertions(+), 35 deletions(-)
+
+diff --git a/hidl.mk b/hidl.mk
+index 9582492..3984e27 100644
+--- a/hidl.mk
++++ b/hidl.mk
+@@ -53,13 +53,11 @@ PRODUCT_PACKAGES += \
+ 
+ # Lights
+ PRODUCT_PACKAGES += \
+-	android.hardware.light@2.0-impl \
+-	android.hardware.light@2.0-service
++	android.hardware.light-service.lineage
+ 
+ # Memtrack
+ PRODUCT_PACKAGES += \
+-	android.hardware.memtrack@1.0-impl \
+-	android.hardware.memtrack@1.0-service
++	android.hardware.memtrack-service.example
+ 
+ # Netd
+ PRODUCT_PACKAGES += \
+@@ -93,9 +91,7 @@ PRODUCT_PACKAGES += \
+ # USB HAL: none (Termorola). Gadget modes are driven by init (sys.usb.config);
+ # the 3.4 kernel has no Type-C/role-switch nodes for a USB HAL to manage.
+ 
+-# Vibrator
+-PRODUCT_PACKAGES += \
+-	android.hardware.vibrator@1.0-impl
++# Vibrator: AIDL android.hardware.vibrator-service.rhine (in rhine.mk)
+ 
+ # WiFi
+ PRODUCT_PACKAGES += \
+diff --git a/msm8974.mk b/msm8974.mk
+index 54547a9..1dfc8ab 100644
+--- a/msm8974.mk
++++ b/msm8974.mk
+@@ -110,7 +110,7 @@ PRODUCT_PACKAGES += \
+ 
+ # LiveDisplay
+ PRODUCT_PACKAGES += \
+-    vendor.lineage.livedisplay@2.0-service-sysfs
++    vendor.lineage.livedisplay-service.sysfs
+ 
+ # Media profile
+ PRODUCT_COPY_FILES += \
+diff --git a/treble-manifest.xml b/treble-manifest.xml
+index af9c994..bca5782 100644
+--- a/treble-manifest.xml
++++ b/treble-manifest.xml
+@@ -94,24 +94,6 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl">
+-        <name>android.hardware.light</name>
+-        <transport>hwbinder</transport>
+-        <version>2.0</version>
+-        <interface>
+-            <name>ILight</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-    <hal format="hidl">
+-        <name>android.hardware.memtrack</name>
+-        <transport>hwbinder</transport>
+-        <version>1.0</version>
+-        <interface>
+-            <name>IMemtrack</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+     <hal format="hidl">
+         <name>android.hardware.media.omx</name>
+         <transport>hwbinder</transport>
+@@ -152,13 +134,4 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl">
+-        <name>vendor.lineage.livedisplay</name>
+-        <transport>hwbinder</transport>
+-        <version>2.0</version>
+-        <interface>
+-            <name>IDisplayColorCalibration</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+ </manifest>

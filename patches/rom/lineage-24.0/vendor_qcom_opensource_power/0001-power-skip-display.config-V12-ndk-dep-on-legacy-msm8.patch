@@ -1,0 +1,23 @@
+From ee965b93f216d1eca09eabb5e434b312ccb86efd Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 20:14:50 +0100
+Subject: [PATCH] power: skip display.config-V12-ndk dep on legacy msm8974
+ display HAL
+
+Change-Id: I04d2c428f8b088c6de20618e86d3198820cf7da3
+---
+ Android.bp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Android.bp b/Android.bp
+index 6579bd3..dd8d461 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -75,6 +75,7 @@ cc_binary {
+         any @ flag_val: ["//" + flag_val + ":libdisplayconfig.qti"],
+         default: [],
+     }) + select(soong_config_variable("qtidisplay", "headers_namespace"), {
++        "hardware/qcom-caf/msm8974/display": [],
+         any @ flag_val: ["//" + flag_val + ":vendor.qti.hardware.display.config-V12-ndk"],
+         default: [],
+     }),

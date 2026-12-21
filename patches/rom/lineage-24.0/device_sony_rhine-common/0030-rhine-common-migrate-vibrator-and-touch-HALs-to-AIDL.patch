@@ -1,0 +1,947 @@
+From 0420dd4429246fa0d7247e590d5e78d75fa1d1d4 Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 20:13:54 +0100
+Subject: [PATCH] rhine-common: migrate vibrator and touch HALs to AIDL for
+ Android 17
+
+---
+ rhine.mk                                      |   4 +-
+ sepolicy/file_contexts                        |   4 +-
+ touch/Android.bp                              |  25 +--
+ touch/GloveMode.cpp                           |  54 +++--
+ touch/GloveMode.h                             |  37 +---
+ touch/service.cpp                             |  61 ++----
+ touch/vendor.lineage.touch-service.rhine.rc   |   4 +
+ touch/vendor.lineage.touch-service.rhine.xml  |   6 +
+ .../vendor.lineage.touch@1.0-service.rhine.rc |  10 -
+ ...vendor.lineage.touch@1.0-service.rhine.xml |  11 -
+ vibrator/Android.bp                           |  26 +--
+ vibrator/Vibrator.cpp                         | 194 ++++++++++++------
+ vibrator/Vibrator.h                           |  92 +++++----
+ ...android.hardware.vibrator-service.rhine.rc |   4 +
+ ...ndroid.hardware.vibrator-service.rhine.xml |   6 +
+ ...oid.hardware.vibrator@1.0-service.rhine.rc |   9 -
+ vibrator/service.cpp                          |  74 +++----
+ 17 files changed, 298 insertions(+), 323 deletions(-)
+ create mode 100644 touch/vendor.lineage.touch-service.rhine.rc
+ create mode 100644 touch/vendor.lineage.touch-service.rhine.xml
+ delete mode 100644 touch/vendor.lineage.touch@1.0-service.rhine.rc
+ delete mode 100644 touch/vendor.lineage.touch@1.0-service.rhine.xml
+ create mode 100644 vibrator/android.hardware.vibrator-service.rhine.rc
+ create mode 100644 vibrator/android.hardware.vibrator-service.rhine.xml
+ delete mode 100644 vibrator/android.hardware.vibrator@1.0-service.rhine.rc
+
+diff --git a/rhine.mk b/rhine.mk
+index 03c5c96..4391d79 100644
+--- a/rhine.mk
++++ b/rhine.mk
+@@ -132,7 +132,7 @@ PRODUCT_COPY_FILES += \
+ 
+ # Lineage Hardware
+ PRODUCT_PACKAGES += \
+-    vendor.lineage.touch@1.0-service.rhine
++    vendor.lineage.touch-service.rhine
+ 
+ # MAC address - BT and Wi-Fi
+ PRODUCT_PACKAGES += \
+@@ -154,7 +154,7 @@ PRODUCT_PACKAGES += \
+ 
+ # Vibrator
+ PRODUCT_PACKAGES += \
+-    android.hardware.vibrator@1.0-service.rhine
++    android.hardware.vibrator-service.rhine
+ 
+ # WiFi
+ PRODUCT_PACKAGES += \
+diff --git a/sepolicy/file_contexts b/sepolicy/file_contexts
+index 1ced61f..570d16d 100644
+--- a/sepolicy/file_contexts
++++ b/sepolicy/file_contexts
+@@ -3,8 +3,8 @@
+ /(vendor|system/vendor)/bin/suntrold.sh                   u:object_r:credmgrd_exec:s0
+ 
+ # Lineage hardware
+-/(vendor|system/vendor)/bin/hw/vendor\.lineage\.touch@1\.0-service\.rhine                  u:object_r:hal_lineage_touch_default_exec:s0
+-/(vendor|system/vendor)/bin/hw/android\.hardware\.vibrator@1\.0-service.rhine              u:object_r:hal_vibrator_default_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor\.lineage\.touch-service\.rhine                        u:object_r:hal_lineage_touch_default_exec:s0
++/(vendor|system/vendor)/bin/hw/android\.hardware\.vibrator-service\.rhine                   u:object_r:hal_vibrator_default_exec:s0
+ 
+ # Trim Area daemon
+ /system/vendor/bin/tad_static                           u:object_r:tad_exec:s0
+diff --git a/touch/Android.bp b/touch/Android.bp
+index a3a0563..6584453 100644
+--- a/touch/Android.bp
++++ b/touch/Android.bp
+@@ -1,22 +1,12 @@
+-// Copyright (C) 2019 The LineageOS Project
++// Copyright (C) 2019-2026 The LineageOS Project
+ //
+-// Licensed under the Apache License, Version 2.0 (the "License");
+-// you may not use this file except in compliance with the License.
+-// You may obtain a copy of the License at
++// SPDX-License-Identifier: Apache-2.0
+ //
+-//      http://www.apache.org/licenses/LICENSE-2.0
+-//
+-// Unless required by applicable law or agreed to in writing, software
+-// distributed under the License is distributed on an "AS IS" BASIS,
+-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-// See the License for the specific language governing permissions and
+-// limitations under the License.
+ 
+ cc_binary {
+-    name: "vendor.lineage.touch@1.0-service.rhine",
+-    defaults: ["hidl_defaults"],
+-    vintf_fragments: ["vendor.lineage.touch@1.0-service.rhine.xml"],
+-    init_rc: ["vendor.lineage.touch@1.0-service.rhine.rc"],
++    name: "vendor.lineage.touch-service.rhine",
++    vintf_fragments: ["vendor.lineage.touch-service.rhine.xml"],
++    init_rc: ["vendor.lineage.touch-service.rhine.rc"],
+     relative_install_path: "hw",
+     vendor: true,
+     srcs: [
+@@ -25,8 +15,7 @@ cc_binary {
+     ],
+     shared_libs: [
+         "libbase",
+-        "libhidlbase",
+-        "libutils",
+-        "vendor.lineage.touch@1.0",
++        "libbinder_ndk",
++        "vendor.lineage.touch-V1-ndk",
+     ],
+ }
+diff --git a/touch/GloveMode.cpp b/touch/GloveMode.cpp
+index 5ba1bd3..09e4150 100644
+--- a/touch/GloveMode.cpp
++++ b/touch/GloveMode.cpp
+@@ -1,37 +1,25 @@
+ /*
+- * Copyright (C) 2019 The LineageOS Project
++ * Copyright (C) 2019-2026 The LineageOS Project
+  *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
++ * SPDX-License-Identifier: Apache-2.0
+  */
+ 
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
+ #include <android-base/strings.h>
++#include <unistd.h>
+ 
+ #include "GloveMode.h"
+ 
++namespace aidl {
+ namespace vendor {
+ namespace lineage {
+ namespace touch {
+-namespace V1_0 {
+-namespace implementation {
+ 
+ constexpr const char kGlovePathClearpad[] = "/sys/devices/virtual/input/clearpad/glove";
+ constexpr const char kGlovePathMax1187x[] = "/sys/devices/virtual/input/max1187x/glove";
+ 
+-GloveMode::GloveMode() {
+-    mHasGloveMode = false;
+-
++GloveMode::GloveMode() : mHasGloveMode(false) {
+     if (!access(kGlovePathClearpad, F_OK)) {
+         LOG(INFO) << "Detected clearpad touchscreen.";
+         mHasGloveMode = true;
+@@ -43,33 +31,37 @@ GloveMode::GloveMode() {
+     }
+ }
+ 
+-// Methods from ::vendor::lineage::touch::V1_0::IGloveMode follow.
+-Return<bool> GloveMode::isEnabled() {
+-    std::string buf;
+-
+-    if (!mHasGloveMode) return false;
++ndk::ScopedAStatus GloveMode::getEnabled(bool* _aidl_return) {
++    if (!mHasGloveMode) {
++        *_aidl_return = false;
++        return ndk::ScopedAStatus::ok();
++    }
+ 
++    std::string buf;
+     if (!android::base::ReadFileToString(mGloveSysfsPath, &buf)) {
+         LOG(ERROR) << "Failed to read " << mGloveSysfsPath;
+-        return false;
++        *_aidl_return = false;
++        return ndk::ScopedAStatus::ok();
+     }
+ 
+-    return std::stoi(android::base::Trim(buf)) == 0;
++    *_aidl_return = std::stoi(android::base::Trim(buf)) != 0;
++    return ndk::ScopedAStatus::ok();
+ }
+ 
+-Return<bool> GloveMode::setEnabled(bool enabled) {
+-    if (!mHasGloveMode) return false;
++ndk::ScopedAStatus GloveMode::setEnabled(bool enabled) {
++    if (!mHasGloveMode) {
++        return ndk::ScopedAStatus::ok();
++    }
+ 
+-    if (!android::base::WriteStringToFile((enabled ? "1" : "0"), mGloveSysfsPath)) {
++    if (!android::base::WriteStringToFile(enabled ? "1" : "0", mGloveSysfsPath)) {
+         LOG(ERROR) << "Failed to write " << mGloveSysfsPath;
+-        return false;
++        return ndk::ScopedAStatus::fromExceptionCode(EX_TRANSACTION_FAILED);
+     }
+ 
+-    return true;
++    return ndk::ScopedAStatus::ok();
+ }
+ 
+-}  // namespace implementation
+-}  // namespace V1_0
+ }  // namespace touch
+ }  // namespace lineage
+ }  // namespace vendor
++}  // namespace aidl
+diff --git a/touch/GloveMode.h b/touch/GloveMode.h
+index 7480cac..1ae2b36 100644
+--- a/touch/GloveMode.h
++++ b/touch/GloveMode.h
+@@ -1,48 +1,31 @@
+ /*
+- * Copyright (C) 2019 The LineageOS Project
++ * Copyright (C) 2019-2026 The LineageOS Project
+  *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
++ * SPDX-License-Identifier: Apache-2.0
+  */
+ 
+-#ifndef VENDOR_LINEAGE_TOUCH_V1_0_GloveMode_H
+-#define VENDOR_LINEAGE_TOUCH_V1_0_GloveMode_H
++#pragma once
+ 
+-#include <vendor/lineage/touch/1.0/IGloveMode.h>
++#include <aidl/vendor/lineage/touch/BnGloveMode.h>
++#include <string>
+ 
++namespace aidl {
+ namespace vendor {
+ namespace lineage {
+ namespace touch {
+-namespace V1_0 {
+-namespace implementation {
+ 
+-using ::android::hardware::Return;
+-
+-class GloveMode : public IGloveMode {
++class GloveMode : public BnGloveMode {
+   public:
+     GloveMode();
+-    // Methods from ::vendor::lineage::touch::V1_0::IGloveMode follow.
+-    Return<bool> isEnabled() override;
+-    Return<bool> setEnabled(bool enabled) override;
++    ndk::ScopedAStatus getEnabled(bool* _aidl_return) override;
++    ndk::ScopedAStatus setEnabled(bool enabled) override;
+ 
+   private:
+     bool mHasGloveMode;
+     std::string mGloveSysfsPath;
+ };
+ 
+-}  // namespace implementation
+-}  // namespace V1_0
+ }  // namespace touch
+ }  // namespace lineage
+ }  // namespace vendor
+-
+-#endif  // VENDOR_LINEAGE_TOUCH_V1_0_GLOVEMODE_H
++}  // namespace aidl
+diff --git a/touch/service.cpp b/touch/service.cpp
+index d6ef254..f2baf5e 100644
+--- a/touch/service.cpp
++++ b/touch/service.cpp
+@@ -1,61 +1,28 @@
+ /*
+- * Copyright (C) 2019 The LineageOS Project
++ * Copyright (C) 2019-2026 The LineageOS Project
+  *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
++ * SPDX-License-Identifier: Apache-2.0
+  */
+ 
+-#define LOG_TAG "vendor.lineage.touch@1.0-service.rhine"
++#define LOG_TAG "vendor.lineage.touch-service.rhine"
+ 
+ #include <android-base/logging.h>
+-#include <hidl/HidlTransportSupport.h>
++#include <android/binder_manager.h>
++#include <android/binder_process.h>
+ 
+ #include "GloveMode.h"
+ 
+-using android::OK;
+-using android::sp;
+-using android::status_t;
+-using android::hardware::configureRpcThreadpool;
+-using android::hardware::joinRpcThreadpool;
+-
+-using ::vendor::lineage::touch::V1_0::IGloveMode;
+-using ::vendor::lineage::touch::V1_0::implementation::GloveMode;
++using ::aidl::vendor::lineage::touch::GloveMode;
+ 
+ int main() {
+-    sp<IGloveMode> gloveMode;
+-    status_t status;
+-
+-    LOG(INFO) << "Touch HAL service is starting.";
+-
+-    gloveMode = new GloveMode();
+-    if (gloveMode == nullptr) {
+-        LOG(ERROR) << "Can not create an instance of Touch HAL GloveMode Iface, exiting.";
+-        goto shutdown;
+-    }
+-
+-    configureRpcThreadpool(1, true /*callerWillJoin*/);
+-
+-    status = gloveMode->registerAsService();
+-    if (status != OK) {
+-        LOG(ERROR) << "Could not register service for Touch HAL GloveMode Iface (" << status << ")";
+-        goto shutdown;
+-    }
++    ABinderProcess_setThreadPoolMaxThreadCount(0);
+ 
+-    LOG(INFO) << "Touch HAL service is ready.";
+-    joinRpcThreadpool();
+-    // Should not pass this line
++    std::shared_ptr<GloveMode> gloveMode = ndk::SharedRefBase::make<GloveMode>();
++    const std::string instance = std::string() + GloveMode::descriptor + "/default";
++    binder_status_t status =
++            AServiceManager_addService(gloveMode->asBinder().get(), instance.c_str());
++    CHECK(status == STATUS_OK);
+ 
+-shutdown:
+-    // In normal operation, we don't expect the thread pool to shutdown
+-    LOG(ERROR) << "Touch HAL service is shutting down.";
+-    return 1;
++    ABinderProcess_joinThreadPool();
++    return EXIT_FAILURE;
+ }
+diff --git a/touch/vendor.lineage.touch-service.rhine.rc b/touch/vendor.lineage.touch-service.rhine.rc
+new file mode 100644
+index 0000000..60d75f2
+--- /dev/null
++++ b/touch/vendor.lineage.touch-service.rhine.rc
+@@ -0,0 +1,4 @@
++service vendor.touch-hal /vendor/bin/hw/vendor.lineage.touch-service.rhine
++    class hal
++    user system
++    group system
+diff --git a/touch/vendor.lineage.touch-service.rhine.xml b/touch/vendor.lineage.touch-service.rhine.xml
+new file mode 100644
+index 0000000..4aa3495
+--- /dev/null
++++ b/touch/vendor.lineage.touch-service.rhine.xml
+@@ -0,0 +1,6 @@
++<manifest version="1.0" type="device">
++    <hal format="aidl">
++        <name>vendor.lineage.touch</name>
++        <fqname>IGloveMode/default</fqname>
++    </hal>
++</manifest>
+diff --git a/touch/vendor.lineage.touch@1.0-service.rhine.rc b/touch/vendor.lineage.touch@1.0-service.rhine.rc
+deleted file mode 100644
+index b690eac..0000000
+--- a/touch/vendor.lineage.touch@1.0-service.rhine.rc
++++ /dev/null
+@@ -1,10 +0,0 @@
+-on boot
+-    chown system system /sys/devices/virtual/input/clearpad/glove
+-    chown system system /sys/devices/virtual/input/max1187x/glove
+-    chmod 0660 /sys/devices/virtual/input/clearpad/glove
+-    chmod 0660 /sys/devices/virtual/input/max1187x/glove
+-
+-service vendor.touch-hal-1-0 /vendor/bin/hw/vendor.lineage.touch@1.0-service.rhine
+-    class hal
+-    user system
+-    group system
+diff --git a/touch/vendor.lineage.touch@1.0-service.rhine.xml b/touch/vendor.lineage.touch@1.0-service.rhine.xml
+deleted file mode 100644
+index 0b0f2a8..0000000
+--- a/touch/vendor.lineage.touch@1.0-service.rhine.xml
++++ /dev/null
+@@ -1,11 +0,0 @@
+-<manifest version="1.0" type="device">
+-    <hal format="hidl">
+-        <name>vendor.lineage.touch</name>
+-        <transport>hwbinder</transport>
+-        <version>1.0</version>
+-        <interface>
+-            <name>IGloveMode</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-</manifest>
+diff --git a/vibrator/Android.bp b/vibrator/Android.bp
+index 2215ac7..1be5fa6 100644
+--- a/vibrator/Android.bp
++++ b/vibrator/Android.bp
+@@ -1,28 +1,20 @@
+ //
+-// Copyright (C) 2017 The LineageOS Project
++// Copyright (C) 2017-2026 The LineageOS Project
+ //
+-// Licensed under the Apache License, Version 2.0 (the "License");
+-// you may not use this file except in compliance with the License.
+-// You may obtain a copy of the License at
++// SPDX-License-Identifier: Apache-2.0
+ //
+-//      http://www.apache.org/licenses/LICENSE-2.0
+-//
+-// Unless required by applicable law or agreed to in writing, software
+-// distributed under the License is distributed on an "AS IS" BASIS,
+-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-// See the License for the specific language governing permissions and
+-// limitations under the License.
++
+ cc_binary {
+-    name: "android.hardware.vibrator@1.0-service.rhine",
++    name: "android.hardware.vibrator-service.rhine",
+     relative_install_path: "hw",
+-    init_rc: ["android.hardware.vibrator@1.0-service.rhine.rc"],
++    init_rc: ["android.hardware.vibrator-service.rhine.rc"],
++    vintf_fragments: ["android.hardware.vibrator-service.rhine.xml"],
+     srcs: ["service.cpp", "Vibrator.cpp"],
+     shared_libs: [
+-        "libhidlbase",
++        "libbase",
++        "libbinder_ndk",
+         "liblog",
+-        "libutils",
+-        "libhardware",
+-        "android.hardware.vibrator@1.0",
++        "android.hardware.vibrator-V2-ndk",
+     ],
+     proprietary: true,
+ }
+diff --git a/vibrator/Vibrator.cpp b/vibrator/Vibrator.cpp
+index 60bc5db..9528ed2 100644
+--- a/vibrator/Vibrator.cpp
++++ b/vibrator/Vibrator.cpp
+@@ -1,117 +1,177 @@
+ /*
+- * Copyright (C) 2017 The LineageOS Project
++ * Copyright (C) 2017-2026 The LineageOS Project
+  *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
++ * SPDX-License-Identifier: Apache-2.0
+  */
+ 
+ #define LOG_TAG "VibratorService"
+ 
+ #include <log/log.h>
+-
+-#include <hardware/hardware.h>
+-#include <hardware/vibrator.h>
+-
+-#include "Vibrator.h"
+-
+-#include <cinttypes>
++#include <cerrno>
+ #include <cmath>
+-#include <iostream>
+-#include <fstream>
++#include <cstring>
+ 
++#include "Vibrator.h"
+ 
++namespace aidl {
+ namespace android {
+ namespace hardware {
+ namespace vibrator {
+-namespace V1_0 {
+-namespace implementation {
+ 
+ static constexpr int MAX_VOLTAGE = 31;
+ static constexpr int MIN_VOLTAGE = 21;
++static constexpr int32_t CLICK_TIMING_MS = 20;
+ 
+-static constexpr uint32_t CLICK_TIMING_MS = 20;
++Vibrator::Vibrator(std::ofstream&& enable, std::ofstream&& amplitude)
++    : mEnable(std::move(enable)), mAmplitude(std::move(amplitude)) {}
+ 
+-Vibrator::Vibrator(std::ofstream&& enable, std::ofstream&& amplitude) :
+-        mEnable(std::move(enable)),
+-        mAmplitude(std::move(amplitude)) {}
++ndk::ScopedAStatus Vibrator::getCapabilities(int32_t* _aidl_return) {
++    *_aidl_return = IVibrator::CAP_AMPLITUDE_CONTROL;
++    return ndk::ScopedAStatus::ok();
++}
+ 
+-// Methods from ::android::hardware::vibrator::V1_0::IVibrator follow.
+-Return<Status> Vibrator::on(uint32_t timeout_ms) {
+-    mEnable << timeout_ms << std::endl;
++ndk::ScopedAStatus Vibrator::on(int32_t timeoutMs,
++                                const std::shared_ptr<IVibratorCallback>& /*callback*/) {
++    mEnable << timeoutMs << std::endl;
+     if (!mEnable) {
+         ALOGE("Failed to turn vibrator on (%d): %s", errno, strerror(errno));
+-        return Status::UNKNOWN_ERROR;
++        return ndk::ScopedAStatus::fromExceptionCode(EX_TRANSACTION_FAILED);
+     }
+-    return Status::OK;
++    return ndk::ScopedAStatus::ok();
+ }
+ 
+-Return<Status> Vibrator::off()  {
++ndk::ScopedAStatus Vibrator::off() {
+     mEnable << 0 << std::endl;
+     if (!mEnable) {
+         ALOGE("Failed to turn vibrator off (%d): %s", errno, strerror(errno));
+-        return Status::UNKNOWN_ERROR;
++        return ndk::ScopedAStatus::fromExceptionCode(EX_TRANSACTION_FAILED);
+     }
+-    return Status::OK;
+-}
+-
+-Return<bool> Vibrator::supportsAmplitudeControl()  {
+-    return true;
++    return ndk::ScopedAStatus::ok();
+ }
+ 
+-Return<Status> Vibrator::setAmplitude(uint8_t amplitude) {
+-    if (amplitude == 0) {
+-        return Status::BAD_VALUE;
++ndk::ScopedAStatus Vibrator::setAmplitude(float amplitude) {
++    if (amplitude <= 0.0f || amplitude > 1.0f) {
++        return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
+     }
+-    // Scale the voltage such that an amplitude of 1 is MIN_VOLTAGE, an amplitude of 255 is
+-    // MAX_VOLTAGE, and there are equal steps for every value in between.
+-    long voltage =
+-            std::lround((amplitude - 1) / 254.0 * (MAX_VOLTAGE - MIN_VOLTAGE) + MIN_VOLTAGE);
+-    ALOGI("Setting amplitude  to: %ld", voltage);
++    long voltage = std::lround(amplitude * (MAX_VOLTAGE - MIN_VOLTAGE) + MIN_VOLTAGE);
+     mAmplitude << voltage << std::endl;
+     if (!mAmplitude) {
+         ALOGE("Failed to set amplitude (%d): %s", errno, strerror(errno));
+-        return Status::UNKNOWN_ERROR;
++        return ndk::ScopedAStatus::fromExceptionCode(EX_TRANSACTION_FAILED);
+     }
+-    return Status::OK;
++    return ndk::ScopedAStatus::ok();
+ }
+ 
+-Return<void> Vibrator::perform(Effect effect, EffectStrength strength, perform_cb _hidl_cb) {
+-    if (effect == Effect::CLICK) {
+-        uint8_t amplitude;
+-        switch (strength) {
++ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
++                                     const std::shared_ptr<IVibratorCallback>& callback,
++                                     int32_t* _aidl_return) {
++    if (effect != Effect::CLICK) {
++        return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++    }
++    float amplitude;
++    switch (strength) {
+         case EffectStrength::LIGHT:
+-            amplitude = 25;
++            amplitude = 0.4f;
+             break;
+         case EffectStrength::MEDIUM:
+-            amplitude = 28;
++            amplitude = 0.7f;
+             break;
+         case EffectStrength::STRONG:
+-            amplitude = 30;
++            amplitude = 0.9f;
+             break;
+         default:
+-            _hidl_cb(Status::UNSUPPORTED_OPERATION, 0);
+-            return Void();
+-        }
+-        on(CLICK_TIMING_MS);
+-        setAmplitude(amplitude);
+-        _hidl_cb(Status::OK, CLICK_TIMING_MS);
+-    } else {
+-        _hidl_cb(Status::UNSUPPORTED_OPERATION, 0);
++            return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+     }
+-    return Void();
++    setAmplitude(amplitude);
++    auto status = on(CLICK_TIMING_MS, callback);
++    if (!status.isOk()) return status;
++    *_aidl_return = CLICK_TIMING_MS;
++    return ndk::ScopedAStatus::ok();
++}
++
++ndk::ScopedAStatus Vibrator::getSupportedEffects(std::vector<Effect>* _aidl_return) {
++    *_aidl_return = {Effect::CLICK};
++    return ndk::ScopedAStatus::ok();
++}
++
++ndk::ScopedAStatus Vibrator::setExternalControl(bool /*enabled*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getCompositionDelayMax(int32_t* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getCompositionSizeMax(int32_t* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getSupportedPrimitives(
++        std::vector<CompositePrimitive>* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getPrimitiveDuration(CompositePrimitive /*primitive*/,
++                                                  int32_t* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::compose(const std::vector<CompositeEffect>& /*composite*/,
++                                     const std::shared_ptr<IVibratorCallback>& /*callback*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getSupportedAlwaysOnEffects(std::vector<Effect>* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::alwaysOnEnable(int32_t /*id*/, Effect /*effect*/,
++                                            EffectStrength /*strength*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::alwaysOnDisable(int32_t /*id*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getResonantFrequency(float* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getQFactor(float* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getFrequencyResolution(float* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getFrequencyMinimum(float* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getBandwidthAmplitudeMap(std::vector<float>* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getPwlePrimitiveDurationMax(int32_t* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getPwleCompositionSizeMax(int32_t* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::getSupportedBraking(std::vector<Braking>* /*_aidl_return*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
++}
++
++ndk::ScopedAStatus Vibrator::composePwle(const std::vector<PrimitivePwle>& /*composite*/,
++                                         const std::shared_ptr<IVibratorCallback>& /*callback*/) {
++    return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+ }
+ 
+-} // namespace implementation
+-}  // namespace V1_0
+ }  // namespace vibrator
+ }  // namespace hardware
+ }  // namespace android
++}  // namespace aidl
+diff --git a/vibrator/Vibrator.h b/vibrator/Vibrator.h
+index f9c258f..2d68847 100644
+--- a/vibrator/Vibrator.h
++++ b/vibrator/Vibrator.h
+@@ -1,51 +1,69 @@
+ /*
+- * Copyright (C) 2017 The LineageOS Project
++ * Copyright (C) 2017-2026 The LineageOS Project
+  *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
++ * SPDX-License-Identifier: Apache-2.0
+  */
+-#ifndef ANDROID_HARDWARE_VIBRATOR_V1_0_VIBRATOR_H
+-#define ANDROID_HARDWARE_VIBRATOR_V1_0_VIBRATOR_H
+ 
+-#include <android/hardware/vibrator/1.0/IVibrator.h>
+-#include <hidl/Status.h>
++#pragma once
+ 
++#include <aidl/android/hardware/vibrator/BnVibrator.h>
+ #include <fstream>
+ 
++using ::aidl::android::hardware::vibrator::Braking;
++using ::aidl::android::hardware::vibrator::CompositeEffect;
++using ::aidl::android::hardware::vibrator::CompositePrimitive;
++using ::aidl::android::hardware::vibrator::Effect;
++using ::aidl::android::hardware::vibrator::EffectStrength;
++using ::aidl::android::hardware::vibrator::IVibratorCallback;
++using ::aidl::android::hardware::vibrator::PrimitivePwle;
++
++namespace aidl {
+ namespace android {
+ namespace hardware {
+ namespace vibrator {
+-namespace V1_0 {
+-namespace implementation {
+-
+-class Vibrator : public IVibrator {
+-public:
+-  Vibrator(std::ofstream&& enable, std::ofstream&& amplitude);
+-
+-  // Methods from ::android::hardware::vibrator::V1_0::IVibrator follow.
+-  Return<Status> on(uint32_t timeoutMs)  override;
+-  Return<Status> off()  override;
+-  Return<bool> supportsAmplitudeControl() override;
+-  Return<Status> setAmplitude(uint8_t amplitude) override;
+-  Return<void> perform(Effect effect, EffectStrength strength, perform_cb _hidl_cb) override;
+-
+-private:
+-  std::ofstream mEnable;
+-  std::ofstream mAmplitude;
++
++class Vibrator : public BnVibrator {
++  public:
++    Vibrator(std::ofstream&& enable, std::ofstream&& amplitude);
++
++    ndk::ScopedAStatus getCapabilities(int32_t* _aidl_return) override;
++    ndk::ScopedAStatus off() override;
++    ndk::ScopedAStatus on(int32_t timeoutMs,
++                          const std::shared_ptr<IVibratorCallback>& callback) override;
++    ndk::ScopedAStatus perform(Effect effect, EffectStrength strength,
++                               const std::shared_ptr<IVibratorCallback>& callback,
++                               int32_t* _aidl_return) override;
++    ndk::ScopedAStatus getSupportedEffects(std::vector<Effect>* _aidl_return) override;
++    ndk::ScopedAStatus setAmplitude(float amplitude) override;
++    ndk::ScopedAStatus setExternalControl(bool enabled) override;
++    ndk::ScopedAStatus getCompositionDelayMax(int32_t* _aidl_return) override;
++    ndk::ScopedAStatus getCompositionSizeMax(int32_t* _aidl_return) override;
++    ndk::ScopedAStatus getSupportedPrimitives(
++            std::vector<CompositePrimitive>* _aidl_return) override;
++    ndk::ScopedAStatus getPrimitiveDuration(CompositePrimitive primitive,
++                                            int32_t* _aidl_return) override;
++    ndk::ScopedAStatus compose(const std::vector<CompositeEffect>& composite,
++                               const std::shared_ptr<IVibratorCallback>& callback) override;
++    ndk::ScopedAStatus getSupportedAlwaysOnEffects(std::vector<Effect>* _aidl_return) override;
++    ndk::ScopedAStatus alwaysOnEnable(int32_t id, Effect effect, EffectStrength strength) override;
++    ndk::ScopedAStatus alwaysOnDisable(int32_t id) override;
++    ndk::ScopedAStatus getResonantFrequency(float* _aidl_return) override;
++    ndk::ScopedAStatus getQFactor(float* _aidl_return) override;
++    ndk::ScopedAStatus getFrequencyResolution(float* _aidl_return) override;
++    ndk::ScopedAStatus getFrequencyMinimum(float* _aidl_return) override;
++    ndk::ScopedAStatus getBandwidthAmplitudeMap(std::vector<float>* _aidl_return) override;
++    ndk::ScopedAStatus getPwlePrimitiveDurationMax(int32_t* _aidl_return) override;
++    ndk::ScopedAStatus getPwleCompositionSizeMax(int32_t* _aidl_return) override;
++    ndk::ScopedAStatus getSupportedBraking(std::vector<Braking>* _aidl_return) override;
++    ndk::ScopedAStatus composePwle(const std::vector<PrimitivePwle>& composite,
++                                   const std::shared_ptr<IVibratorCallback>& callback) override;
++
++  private:
++    std::ofstream mEnable;
++    std::ofstream mAmplitude;
+ };
+-}  // namespace implementation
+-}  // namespace V1_0
++
+ }  // namespace vibrator
+ }  // namespace hardware
+ }  // namespace android
+-
+-#endif  // ANDROID_HARDWARE_VIBRATOR_V1_0_VIBRATOR_H
++}  // namespace aidl
+diff --git a/vibrator/android.hardware.vibrator-service.rhine.rc b/vibrator/android.hardware.vibrator-service.rhine.rc
+new file mode 100644
+index 0000000..7d6023a
+--- /dev/null
++++ b/vibrator/android.hardware.vibrator-service.rhine.rc
+@@ -0,0 +1,4 @@
++service vendor.vibrator-rhine /vendor/bin/hw/android.hardware.vibrator-service.rhine
++    class hal
++    user system
++    group system
+diff --git a/vibrator/android.hardware.vibrator-service.rhine.xml b/vibrator/android.hardware.vibrator-service.rhine.xml
+new file mode 100644
+index 0000000..49b11ec
+--- /dev/null
++++ b/vibrator/android.hardware.vibrator-service.rhine.xml
+@@ -0,0 +1,6 @@
++<manifest version="1.0" type="device">
++    <hal format="aidl">
++        <name>android.hardware.vibrator</name>
++        <fqname>IVibrator/default</fqname>
++    </hal>
++</manifest>
+diff --git a/vibrator/android.hardware.vibrator@1.0-service.rhine.rc b/vibrator/android.hardware.vibrator@1.0-service.rhine.rc
+deleted file mode 100644
+index cde57e1..0000000
+--- a/vibrator/android.hardware.vibrator@1.0-service.rhine.rc
++++ /dev/null
+@@ -1,9 +0,0 @@
+-on init
+-    # Set vibrator intensity permissions
+-    chown system system /sys/devices/virtual/timed_output/vibrator/vtg_level
+-    chmod 0644 /sys/devices/virtual/timed_output/vibrator/vtg_level
+-
+-service vibrator-1-0 /vendor/bin/hw/android.hardware.vibrator@1.0-service.rhine
+-    class hal
+-    user system
+-    group system
+diff --git a/vibrator/service.cpp b/vibrator/service.cpp
+index b40c74c..1c3ef21 100644
+--- a/vibrator/service.cpp
++++ b/vibrator/service.cpp
+@@ -1,64 +1,48 @@
+ /*
+- * Copyright (C) 2017 The LineageOS Project
++ * Copyright (C) 2017-2026 The LineageOS Project
+  *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
++ * SPDX-License-Identifier: Apache-2.0
+  */
+-#define LOG_TAG "android.hardware.vibrator@1.0-service.rhine"
+ 
+-#include <android/hardware/vibrator/1.0/IVibrator.h>
+-#include <hidl/HidlSupport.h>
+-#include <hidl/HidlTransportSupport.h>
+-#include <utils/Errors.h>
+-#include <utils/StrongPointer.h>
++#define LOG_TAG "android.hardware.vibrator-service.rhine"
++
++#include <android-base/logging.h>
++#include <android/binder_manager.h>
++#include <android/binder_process.h>
++#include <cerrno>
++#include <cstring>
++#include <fstream>
++#include <log/log.h>
+ 
+ #include "Vibrator.h"
+ 
+-using android::hardware::configureRpcThreadpool;
+-using android::hardware::joinRpcThreadpool;
+-using android::hardware::vibrator::V1_0::IVibrator;
+-using android::hardware::vibrator::V1_0::implementation::Vibrator;
+-using namespace android;
++using ::aidl::android::hardware::vibrator::Vibrator;
+ 
+-static const char *ENABLE_PATH = "/sys/class/timed_output/vibrator/enable";
+-static const char *AMPLITUDE_PATH = "/sys/devices/virtual/timed_output/vibrator/vtg_level";
++static const char* ENABLE_PATH = "/sys/class/timed_output/vibrator/enable";
++static const char* AMPLITUDE_PATH = "/sys/devices/virtual/timed_output/vibrator/vtg_level";
++
++int main() {
++    ABinderProcess_setThreadPoolMaxThreadCount(0);
+ 
+-status_t registerVibratorService() {
+     std::ofstream enable{ENABLE_PATH};
+     if (!enable) {
+-        int error = errno;
+-        ALOGE("Failed to open %s (%d): %s", ENABLE_PATH, error, strerror(error));
+-        return -error;
++        ALOGE("Failed to open %s (%d): %s", ENABLE_PATH, errno, strerror(errno));
++        return EXIT_FAILURE;
+     }
+ 
+     std::ofstream amplitude{AMPLITUDE_PATH};
+     if (!amplitude) {
+-        int error = errno;
+-        ALOGE("Failed to open %s (%d): %s", AMPLITUDE_PATH, error, strerror(error));
+-        return -error;
++        ALOGE("Failed to open %s (%d): %s", AMPLITUDE_PATH, errno, strerror(errno));
++        return EXIT_FAILURE;
+     }
+ 
+-    sp<IVibrator> vibrator = new Vibrator(std::move(enable), std::move(amplitude));
+-    vibrator->registerAsService();
+-    return OK;
+-}
+-
+-int main() {
+-    configureRpcThreadpool(1, true);
+-    status_t status = registerVibratorService();
+-
+-    if (status != OK) {
+-        return status;
+-    }
++    std::shared_ptr<Vibrator> vibrator =
++            ndk::SharedRefBase::make<Vibrator>(std::move(enable), std::move(amplitude));
++    const std::string instance = std::string() + Vibrator::descriptor + "/default";
++    binder_status_t status =
++            AServiceManager_addService(vibrator->asBinder().get(), instance.c_str());
++    CHECK(status == STATUS_OK);
+ 
+-    joinRpcThreadpool();
++    ABinderProcess_joinThreadPool();
++    return EXIT_FAILURE;
+ }

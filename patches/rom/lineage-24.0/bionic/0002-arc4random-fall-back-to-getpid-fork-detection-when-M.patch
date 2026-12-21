@@ -1,0 +1,49 @@
+From 8e445a7427395e04d0a893b1d7efc705d0d9059e Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Mon, 21 Dec 2026 01:00:25 +0100
+Subject: [PATCH] arc4random: fall back to getpid() fork detection when
+ MADV_WIPEONFORK returns EINVAL
+
+Android 17's bionic replaced _rs_forkdetect() with a fatal
+madvise(MADV_WIPEONFORK) call. Linux 3.4 does not implement
+MADV_WIPEONFORK (added in 4.14), so every binary calling arc4random()
+(including PID 1 init) aborted immediately at boot. Restore getpid()
+fork detection and ignore EINVAL from MADV_WIPEONFORK.
+
+Change-Id: I764eb25cc00a0ff0076961e6db26a45ca62bc472
+---
+ libc/upstream-openbsd/android/include/arc4random.h | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/libc/upstream-openbsd/android/include/arc4random.h b/libc/upstream-openbsd/android/include/arc4random.h
+index 1940398..3791f30 100644
+--- a/libc/upstream-openbsd/android/include/arc4random.h
++++ b/libc/upstream-openbsd/android/include/arc4random.h
+@@ -42,7 +42,14 @@ static inline void _getentropy_fail(void) {
+ }
+ 
+ static inline void _rs_forkdetect(void) {
+-  // Not needed thanks to the MADV_WIPEONFORK below.
++  static pid_t _rs_pid = 0;
++  pid_t pid = getpid();
++  if (_rs_pid == 0 || _rs_pid != pid) {
++    _rs_pid = pid;
++    if (rs) {
++      memset(rs, 0, sizeof(*rs));
++    }
++  }
+ }
+ 
+ static inline int _rs_allocate(struct _rs** rsp, struct _rsx** rsxp) {
+@@ -59,8 +66,9 @@ static inline int _rs_allocate(struct _rs** rsp, struct _rsx** rsxp) {
+     async_safe_fatal("arc4random data allocation failed: %m");
+   }
+ 
+-  // Equivalent to OpenBSD's minherit(MAP_INHERIT_ZERO).
+-  if (madvise(p, size, MADV_WIPEONFORK) == -1) {
++  // Equivalent to OpenBSD's minherit(MAP_INHERIT_ZERO) on kernels >= 4.14;
++  // older kernels (3.4) return EINVAL, handled by _rs_forkdetect() above.
++  if (madvise(p, size, MADV_WIPEONFORK) == -1 && errno != EINVAL) {
+     async_safe_fatal("arc4random data MADV_WIPEONFORK failed: %m");
+   }
+ 

@@ -1,0 +1,35 @@
+From 7c07bc2dfad5d12ce05086aee9bf04ea780feeca Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 23:17:47 +0100
+Subject: [PATCH] soong_build: honor SOONG_GOMEMLIMIT_GB via
+ debug.SetMemoryLimit
+
+Change-Id: I9d111e45a4abba4b371a6553d8af5db438a489c4
+---
+ cmd/soong_build/main.go | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/cmd/soong_build/main.go b/cmd/soong_build/main.go
+index 335d3d8..6eabca0 100644
+--- a/cmd/soong_build/main.go
++++ b/cmd/soong_build/main.go
+@@ -22,6 +22,8 @@ import (
+ 	"os"
+ 	"path/filepath"
+ 	"runtime"
++	"runtime/debug"
++	"strconv"
+ 	"strings"
+ 	"time"
+ 
+@@ -329,6 +331,10 @@ func main() {
+ 
+ 	availableEnv := parseAvailableEnv()
+ 
++	if lim, err := strconv.ParseInt(availableEnv["SOONG_GOMEMLIMIT_GB"], 10, 64); err == nil && lim > 0 {
++		debug.SetMemoryLimit(lim << 30)
++	}
++
+ 	if availableEnv["SOONG_ENFORCE_NO_REANALYSIS"] == "true" {
+ 		fmt.Fprintln(os.Stderr, "Reanalysis will run due to build graph or product configuration change.")
+ 		os.Exit(1)

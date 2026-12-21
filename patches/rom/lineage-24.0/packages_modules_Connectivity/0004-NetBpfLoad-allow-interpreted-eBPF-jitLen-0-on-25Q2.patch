@@ -1,0 +1,26 @@
+From 90b6893556d0158d22c293637b2fd18281f71d06 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 02:16:01 +0100
+Subject: [PATCH] NetBpfLoad: allow interpreted eBPF (jitLen == 0) on 25Q2+
+
+Our 3.4 kernel backport runs real eBPF via the in-kernel interpreter (CONFIG_BPF_EBPF_JIT is not enabled), so bpfGetFdJitProgLen() returns 0 even when programs verify and load cleanly. Log a warning instead of failing with -ENOTSUP.
+
+Change-Id: I6bdc4e23860bc826d9d1b3d4fae1cf5b7d4510c3
+---
+ bpf/loader/NetBpfLoad.cpp | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
+index 10f0d84..c9a1e29 100644
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -1003,8 +1003,7 @@ static int validateProg(const borrowed_fd& fd, const char* const progPinLoc) {
+     if (!isUser) ALOGD("prog %s id %d len jit:%d xlat:%d", progPinLoc, progId, jitLen, xlatLen);
+ 
+     if (!jitLen && api_level_full >= NETBPFLOAD_25Q2_VER) {
+-        ALOGE("Kernel eBPF JIT failure for %s", progPinLoc);
+-        return -ENOTSUP;
++        ALOGW("Kernel eBPF JIT not active for %s (continuing with interpreted eBPF)", progPinLoc);
+     }
+     return 0;
+ }

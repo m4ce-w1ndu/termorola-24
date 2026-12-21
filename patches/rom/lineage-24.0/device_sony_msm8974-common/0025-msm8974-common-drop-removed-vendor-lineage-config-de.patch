@@ -1,0 +1,21 @@
+From ce915a4fd634466539731613264440957623b463 Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 20:15:39 +0100
+Subject: [PATCH] msm8974-common: drop removed
+ vendor/lineage/config/device_framework_matrix.xml
+
+---
+ BoardConfigCommon.mk | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/BoardConfigCommon.mk b/BoardConfigCommon.mk
+index 7aa39df..ae2b8d5 100644
+--- a/BoardConfigCommon.mk
++++ b/BoardConfigCommon.mk
+@@ -162,5 +162,4 @@ ifneq ($(BOARD_HAVE_RADIO),false)
+ endif
+ PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE := true
+ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
+-    device/sony/msm8974-common/framework_compatibility_matrix.xml \
+-    vendor/lineage/config/device_framework_matrix.xml
++    device/sony/msm8974-common/framework_compatibility_matrix.xml

@@ -1,0 +1,31 @@
+From c055d4ac8d1da7fe82c129e9a42ef0d90e23dcc0 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 02:34:01 +0100
+Subject: [PATCH] bpfloader: do not exit 121 on /vendor/etc/bpf load failure
+
+Allow boot to proceed into netbpfload done when optional/newer vendor BPF objects (e.g. filterPowerSupplyEvents.o) fail to load on 3.4 kernels.
+
+Change-Id: I43483635cd1fa7a07af3df6c12eb72f667eae1e5
+---
+ loader/Loader.cpp | 8 +-------
+ 1 file changed, 1 insertion(+), 7 deletions(-)
+
+diff --git a/loader/Loader.cpp b/loader/Loader.cpp
+index 08c6b6d..590f8f6 100644
+--- a/loader/Loader.cpp
++++ b/loader/Loader.cpp
+@@ -597,13 +597,7 @@ void vendorBpfLoader() {
+ 
+     // Load all ELF objects, create programs and maps, and pin them
+     if (!android::bpf::loadAllElfObjects()) {
+-        ALOGE("=== CRITICAL FAILURE LOADING BPF PROGRAMS FROM /vendor/etc/bpf ===");
+-        ALOGE("If this triggers reliably, you're probably missing kernel options or patches.");
+-        ALOGE("If this triggers randomly, you might be hitting some memory allocation "
+-              "problems or startup script race.");
+-        ALOGE("--- DO NOT EXPECT SYSTEM TO BOOT SUCCESSFULLY ---");
+-        sleep(20);
+-        exit(121);
++        ALOGW("=== Non-fatal failure loading BPF programs from /vendor/etc/bpf (continuing) ===");
+     }
+ 
+     const char* args[] = {"/apex/com.android.tethering/bin/netbpfload", "done", NULL};

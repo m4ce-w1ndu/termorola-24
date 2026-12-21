@@ -1,0 +1,30 @@
+From c7a536fa1e5681deaad1f764108ce9b12fef0293 Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 20:20:45 +0100
+Subject: [PATCH] light: support Sony rhine wled:backlight and led:rgb_* LEDs
+
+Change-Id: Ic2ed1f930dcdc2fb5cafd414f75ab7a77e447d7b
+---
+ light/Devices.cpp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/light/Devices.cpp b/light/Devices.cpp
+index 5ec4619..b9741c4 100644
+--- a/light/Devices.cpp
++++ b/light/Devices.cpp
+@@ -80,6 +80,7 @@ static const std::string kLedBacklightDevices[] = {
+         "lcd-backlight",
+         "lcd-backlight-ex",
+         "lcd_backlight0",
++        "wled:backlight",
+ };
+ 
+ static std::vector<LedDevice> getBacklightLedDevices() {
+@@ -144,6 +145,7 @@ static const std::string kRgbLedDevices[][4] = {
+         {"red", "green", "blue", "/sys/class/leds/rgb/rgb_blink"},
+         {"red:indicator", "green:indicator", "blue:indicator", ""},
+         {"red:status", "green:status", "blue:status", ""},
++        {"led:rgb_red", "led:rgb_green", "led:rgb_blue", ""},
+ };
+ 
+ static std::vector<RgbLedDevice> getNotificationRgbLedDevices() {

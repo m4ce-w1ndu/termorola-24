@@ -1,0 +1,45 @@
+From 7662c38ecdbe3ddae89692f1f89278c2c8bb398e Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 01:23:23 +0100
+Subject: [PATCH] Revert "libprocessgroup: memcg default version 1 -> 2"
+
+Keep memory cgroup on v1 (/dev/memcg) for 3.4 kernels whose cgroup2-lite hierarchy has no v2 memory controller.
+
+Change-Id: I8791cec1c55ef5960f9526562e0c19042a36ef71
+---
+ libprocessgroup/profiles/cgroups.json | 15 ++++++++-------
+ 1 file changed, 8 insertions(+), 7 deletions(-)
+
+diff --git a/libprocessgroup/profiles/cgroups.json b/libprocessgroup/profiles/cgroups.json
+index e9345a5..3e4393d 100644
+--- a/libprocessgroup/profiles/cgroups.json
++++ b/libprocessgroup/profiles/cgroups.json
+@@ -20,6 +20,14 @@
+       "Mode": "0755",
+       "UID": "system",
+       "GID": "system"
++    },
++    {
++      "Controller": "memory",
++      "Path": "/dev/memcg",
++      "Mode": "0700",
++      "UID": "root",
++      "GID": "system",
++      "Optional": true
+     }
+   ],
+   "Cgroups2": {
+@@ -31,13 +39,6 @@
+       {
+         "Controller": "freezer",
+         "Path": "."
+-      },
+-      {
+-        "Controller": "memory",
+-        "Path": ".",
+-        "NeedsActivation": true,
+-        "MaxActivationDepth": 3,
+-        "Optional": true
+       }
+     ]
+   }

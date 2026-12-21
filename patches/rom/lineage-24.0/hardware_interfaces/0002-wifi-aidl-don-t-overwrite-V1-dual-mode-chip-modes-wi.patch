@@ -1,0 +1,37 @@
+From 197919a4b5d9ad424c472274fab039175ed07868 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 03:21:30 +0100
+Subject: [PATCH] wifi: aidl: don't overwrite V1 dual-mode chip modes with kV3
+
+When libwifi-hal implements wifi_get_supported_iface_concurrency_matrix
+(enabled in 24.0's hardware/qcom-caf/wlan Android.bp),
+WifiChip::retrieveDynamicIfaceCombination() replaces modes_ ({kV1Sta=0,
+kV1Ap=1}) with a single kV3 (mode 3) entry mid-configureChip(kV1Sta).
+That immediately invalidates current_mode_id_=0 ('Chip not configured in
+a mode yet') and causes every subsequent configureChip(0) to fail with
+ERROR_INVALID_ARGS (code 7).
+
+Skip dynamic concurrency reload when the chip is configured in V1 dual
+mode (!isValidModeId(kV3)). Verified live on amami: wlan0 connects to
+5 GHz WPA2 at 433 Mbps with 0% packet loss.
+
+Change-Id: Ie4d00dd652991fc71151e3623e84fe7d6869420c
+---
+ wifi/aidl/default/wifi_chip.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/wifi/aidl/default/wifi_chip.cpp b/wifi/aidl/default/wifi_chip.cpp
+index 813cc8c..9ad5217 100644
+--- a/wifi/aidl/default/wifi_chip.cpp
++++ b/wifi/aidl/default/wifi_chip.cpp
+@@ -252,6 +252,10 @@ WifiChip::WifiChip(int32_t chip_id, bool is_primary,
+ 
+ void WifiChip::retrieveDynamicIfaceCombination() {
+     if (using_dynamic_iface_combination_) return;
++    // V1 dual-mode chips (kV1Sta / kV1Ap) reload firmware between STA and AP modes
++    // and configure the chip with mode_id kV1Sta/kV1Ap. Overwriting modes_ with a
++    // single kV3 mode mid-configureChip() invalidates current_mode_id_ immediately.
++    if (!isValidModeId(feature_flags::chip_mode_ids::kV3)) return;
+ 
+     legacy_hal::wifi_iface_concurrency_matrix legacy_matrix;
+     legacy_hal::wifi_error legacy_status;

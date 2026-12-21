@@ -1,0 +1,36 @@
+From d4966fd99c4462ca64b5975df58cb648c7728d2e Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 03:04:54 +0100
+Subject: [PATCH] msm8974-common: enable legacy_gralloc in libui and label
+ /vendor/odm/etc/selinux
+
+- Set SOONG_CONFIG_libui_legacy_gralloc := true so Android 17 GraphicBufferMapper falls back to Gralloc2 mapper@2.0-impl-2.1.
+- Label /(vendor|system/vendor)/odm/etc/selinux(/.*)? as vendor_configs_file so system_server can read odm_mac_permissions.xml under SELinux enforcing.
+---
+ BoardConfigCommon.mk   | 3 +++
+ sepolicy/file_contexts | 1 +
+ 2 files changed, 4 insertions(+)
+
+diff --git a/BoardConfigCommon.mk b/BoardConfigCommon.mk
+index ae2b8d5..9a447b0 100644
+--- a/BoardConfigCommon.mk
++++ b/BoardConfigCommon.mk
+@@ -113,6 +113,9 @@ NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
+ OVERRIDE_RS_DRIVER := libRSDriver_adreno.so
+ TARGET_USES_GRALLOC1_ADAPTER := true
+ TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS := 0x02000000U
++SOONG_CONFIG_NAMESPACES += libui
++SOONG_CONFIG_libui += legacy_gralloc
++SOONG_CONFIG_libui_legacy_gralloc := true
+ TARGET_DISABLE_POSTRENDER_CLEANUP := true
+ SF_VSYNC_EVENT_PHASE_OFFSET_NS := 5000000
+ VSYNC_EVENT_PHASE_OFFSET_NS := 7500000
+diff --git a/sepolicy/file_contexts b/sepolicy/file_contexts
+index da7579b..ba893df 100644
+--- a/sepolicy/file_contexts
++++ b/sepolicy/file_contexts
+@@ -142,3 +142,4 @@
+ /(vendor|system/vendor)/lib/hw/gralloc\.msm8974\.so              u:object_r:same_process_hal_file:s0
+ /(vendor|system/vendor)/lib/libmemalloc\.so                      u:object_r:same_process_hal_file:s0
+ /(vendor|system/vendor)/lib/libsc-a3xx\.so                       u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/odm/etc/selinux(/.*)?                    u:object_r:vendor_configs_file:s0

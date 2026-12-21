@@ -1,0 +1,26 @@
+From 4c3b9113281acf86f28203ec730d01c31a55c113 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 03:01:29 +0100
+Subject: [PATCH] rhine-common: mount tmpfs on /metadata in early-init for
+ aconfigd
+
+Android 17 aconfigd_system requires a writable /metadata/aconfig directory in early-init. Devices without a dedicated /metadata partition need a tmpfs mount on /metadata before aconfigd runs.
+---
+ rootdir/init.qcom.rc | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/rootdir/init.qcom.rc b/rootdir/init.qcom.rc
+index e1892d2..bcae5aa 100644
+--- a/rootdir/init.qcom.rc
++++ b/rootdir/init.qcom.rc
+@@ -20,6 +20,10 @@ import /init.camera.rc
+ import /init.qcom.power.rc
+ import /init.msm8974-common.rc
+ 
++on early-init
++    mount tmpfs tmpfs /metadata mode=0771,uid=0,gid=1000
++    restorecon /metadata
++
+ on early-boot
+     #exec /system/bin/sh /system/etc/init.qcom.wifi.sh
+     write /dev/wcnss_wlan 1

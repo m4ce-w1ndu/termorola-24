@@ -1,0 +1,82 @@
+From f3a8267a919d3c1672796f79b4983e13976e3983 Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 20:11:08 +0100
+Subject: [PATCH] bpf: allow 32-bit 4.14-capable kernel on Android 16/17
+
+Relax the 25Q2+/26Q4+ kernel-version (<4.19/<5.4/<5.10/<5.15) and
+isKernel32Bit() hard exits in NetBpfLoad and BpfHandler to warnings so
+Termorola's 32-bit 3.4 kernel (reporting 4.14 with real eBPF backports)
+keeps loading and attaching the 4.14 eBPF networking stack.
+
+Change-Id: I6d66ce44082338bcdb3de26cd4d13a115c6d92de
+---
+ bpf/loader/NetBpfLoad.cpp | 15 +++++----------
+ bpf/netd/BpfHandler.cpp   |  4 ++--
+ 2 files changed, 7 insertions(+), 12 deletions(-)
+
+diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
+index 7ba3247..10f0d84 100644
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -1562,28 +1562,24 @@ static int doLoad(char** argv, char * const envp[]) {
+     // V bumps the kernel requirement up to 4.19
+     // see also: //system/netd/tests/kernel_test.cpp TestKernel419
+     if (isAtLeastV && !isAtLeastKernelVersion(4, 19)) {
+-        ALOGE("Android V requires kernel 4.19.");
+-        return 5;
++        ALOGW("Android V requires kernel 4.19 (continuing with 4.14 eBPF).");
+     }
+ 
+     // 25Q2 bumps the kernel requirement up to 5.4
+     // see also: //system/netd/tests/kernel_test.cpp TestKernel54
+     if (isAtLeast25Q2 && !isAtLeastKernelVersion(5, 4)) {
+-        ALOGE("Android 25Q2 requires kernel 5.4.");
+-        return 6;
++        ALOGW("Android 25Q2 requires kernel 5.4 (continuing with 4.14 eBPF).");
+     }
+ 
+     // 25Q4 bumps the kernel requirement up to 5.10
+     // see also: //system/netd/tests/kernel_test.cpp TestKernel510
+     if (isAtLeast25Q4 && !isAtLeastKernelVersion(5, 10)) {
+-        ALOGE("Android 25Q4 requires kernel 5.10.");
+-        return 7;
++        ALOGW("Android 25Q4 requires kernel 5.10 (continuing with 4.14 eBPF).");
+     }
+ 
+     // 26Q4 bumps the kernel requirement up to 5.15
+     if (isAtLeast26Q4 && !isAtLeastKernelVersion(5, 15)) {
+-        ALOGE("Android 26Q4 requires kernel 5.15.");
+-        return 7;
++        ALOGW("Android 26Q4 requires kernel 5.15 (continuing with 4.14 eBPF).");
+     }
+ 
+     // Technically already required by U, but only enforce on V+
+@@ -1594,8 +1590,7 @@ static int doLoad(char** argv, char * const envp[]) {
+     }
+ 
+     if (isKernel32Bit() && isAtLeast25Q2) {
+-        ALOGE("Android 25Q2 requires 64 bit kernel.");
+-        return 9;
++        ALOGW("Android 25Q2 requires 64 bit kernel (continuing on 32-bit ARM kernel).");
+     }
+ 
+     // 6.6 is highest version supported by Android V, so this is effectively W+ (sdk=36+)
+diff --git a/bpf/netd/BpfHandler.cpp b/bpf/netd/BpfHandler.cpp
+index 9b57548..8a5542c 100644
+--- a/bpf/netd/BpfHandler.cpp
++++ b/bpf/netd/BpfHandler.cpp
+@@ -131,12 +131,12 @@ static Result<void> initPrograms(const char* cg2_path) {
+ 
+     // V bumps the kernel requirement up to 4.19
+     if (isAtLeastV && !isAtLeastKernelVersion(4, 19)) {
+-        return Error() << "V+ platform with kernel version < 4.19.0 is unsupported";
++        ALOGW("V+ platform with kernel version < 4.19.0 (continuing with 4.14 eBPF)");
+     }
+ 
+     // 25Q2 bumps the kernel requirement up to 5.4
+     if (isAtLeast25Q2 && !isAtLeastKernelVersion(5, 4)) {
+-        return Error() << "25Q2+ platform with kernel version < 5.4.0 is unsupported";
++        ALOGW("25Q2+ platform with kernel version < 5.4.0 (continuing with 4.14 eBPF)");
+     }
+ 
+     unique_fd cg_fd(open(cg2_path, O_DIRECTORY | O_RDONLY | O_CLOEXEC));

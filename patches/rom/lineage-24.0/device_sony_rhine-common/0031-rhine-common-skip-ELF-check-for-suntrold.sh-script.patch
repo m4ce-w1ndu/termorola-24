@@ -1,0 +1,19 @@
+From dd606d4079eaf6f90944e219bcb38790b38ecb9e Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 23:08:36 +0100
+Subject: [PATCH] rhine-common: skip ELF check for suntrold.sh script
+
+---
+ rootdir/Android.mk | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/rootdir/Android.mk b/rootdir/Android.mk
+index ed3d607..e892fe8 100644
+--- a/rootdir/Android.mk
++++ b/rootdir/Android.mk
+@@ -6,4 +6,5 @@ LOCAL_MODULE_TAGS  := optional
+ LOCAL_MODULE_CLASS := EXECUTABLES
+ LOCAL_SRC_FILES    := bin/suntrold.sh
+ LOCAL_MODULE_PATH  := $(TARGET_OUT_VENDOR_EXECUTABLES)
++LOCAL_CHECK_ELF_FILES := false
+ include $(BUILD_PREBUILT)

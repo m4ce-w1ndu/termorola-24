@@ -1,0 +1,30 @@
+From dd464c5a7ea446e53c302ec5ff7c1c1cbdae9bb3 Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 20:13:54 +0100
+Subject: [PATCH] msm8974-common: drop HIDL vibrator from treble-manifest
+ (migrated to AIDL)
+
+---
+ treble-manifest.xml | 9 ---------
+ 1 file changed, 9 deletions(-)
+
+diff --git a/treble-manifest.xml b/treble-manifest.xml
+index c9207ce..af9c994 100644
+--- a/treble-manifest.xml
++++ b/treble-manifest.xml
+@@ -152,15 +152,6 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl">
+-        <name>android.hardware.vibrator</name>
+-        <transport>hwbinder</transport>
+-        <version>1.0</version>
+-        <interface>
+-            <name>IVibrator</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+     <hal format="hidl">
+         <name>vendor.lineage.livedisplay</name>
+         <transport>hwbinder</transport>

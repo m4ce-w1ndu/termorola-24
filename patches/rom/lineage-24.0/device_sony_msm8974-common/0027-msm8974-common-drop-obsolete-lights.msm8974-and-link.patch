@@ -1,0 +1,38 @@
+From 80b2596f20e5c8486c15d9983a890b657b81fe7b Mon Sep 17 00:00:00 2001
+From: termorola <termorola@localhost>
+Date: Sun, 20 Dec 2026 23:08:36 +0100
+Subject: [PATCH] msm8974-common: drop obsolete lights.msm8974 and link
+ libshim_audioclient against libaudiobase
+
+---
+ libshims/Android.mk | 2 +-
+ msm8974.mk          | 4 +---
+ 2 files changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/libshims/Android.mk b/libshims/Android.mk
+index 6520f95..96af503 100644
+--- a/libshims/Android.mk
++++ b/libshims/Android.mk
+@@ -36,6 +36,6 @@ include $(CLEAR_VARS)
+ LOCAL_SRC_FILES := libaudioclient_shim.cpp
+ LOCAL_MODULE := libshim_audioclient
+ LOCAL_MODULE_CLASS := SHARED_LIBRARIES
+-LOCAL_SHARED_LIBRARIES := libaudioclient
++LOCAL_SHARED_LIBRARIES := libaudioclient libaudiobase
+ # LOCAL_VENDOR_MODULE := true
+ include $(BUILD_SHARED_LIBRARY)
+diff --git a/msm8974.mk b/msm8974.mk
+index 1dfc8ab..198e095 100644
+--- a/msm8974.mk
++++ b/msm8974.mk
+@@ -104,9 +104,7 @@ PRODUCT_PACKAGES += \
+ PRODUCT_PACKAGES += \
+     libion
+ 
+-# Lights
+-PRODUCT_PACKAGES += \
+-    lights.msm8974
++# Lights: AIDL android.hardware.light-service.lineage (in hidl.mk)
+ 
+ # LiveDisplay
+ PRODUCT_PACKAGES += \
