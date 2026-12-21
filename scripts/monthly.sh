@@ -74,8 +74,8 @@ do_draft() {
   (cd "$rel" && sha256sum -c SHA256SUMS)
   local zip=$rel/$name.zip ts spl type
   ts=$(meta "$zip" post-timestamp); spl=$(meta "$zip" post-security-patch-level)
-  type=$(unzip -p "$S/out/target/product/$DEVICE/obj/PACKAGING/target_files_intermediates/"*-target_files*.zip SYSTEM/build.prop \
-         | sed -n 's/^ro.lineage.releasetype=//p')
+  type=$(unzip -p "$S/out/target/product/$DEVICE/obj/PACKAGING/target_files_intermediates/"*-target_files*.zip SYSTEM/product/etc/build.prop SYSTEM/build.prop 2>/dev/null \
+         | sed -n 's/^ro.lineage.releasetype=//p' | head -n 1)
   say "updater entry ($type, security patch $spl)"
   mkdir -p updater
   python3 - "$zip" "$ts" "$type" "https://github.com/$REPO/releases/download/$tag/$name.zip" > "updater/$DEVICE.json.next" <<'EOF'
