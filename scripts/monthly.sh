@@ -72,21 +72,31 @@ do_draft() {
   local ver=$1 rel=$ROOT/out/release/24.0-$1 name=termorola-24.0-$1-$DEVICE tag=24.0-$1
   [ -f "$rel/$name.zip" ] || { echo "no $rel/$name.zip: run build first"; exit 1; }
   (cd "$rel" && sha256sum -c SHA256SUMS)
-  local zip=$rel/$name.zip ts spl type
-  ts=$(meta "$zip" post-timestamp); spl=$(meta "$zip" post-security-patch-level)
+  local zip=$rel/$name.zip ts spl sdk type
+  ts=$(meta "$zip" post-timestamp); spl=$(meta "$zip" post-security-patch-level); sdk=$(meta "$zip" post-sdk-level)
   type=$(unzip -p "$S/out/target/product/$DEVICE/obj/PACKAGING/target_files_intermediates/"*-target_files*.zip SYSTEM/product/etc/build.prop SYSTEM/build.prop 2>/dev/null \
          | sed -n 's/^ro.lineage.releasetype=//p' | head -n 1)
-  say "updater entry ($type, security patch $spl)"
+  say "updater entry ($type, security patch $spl, sdk $sdk)"
   mkdir -p updater
-  python3 - "$zip" "$ts" "$type" "https://github.com/$REPO/releases/download/$tag/$name.zip" > "updater/$DEVICE.json.next" <<'EOF'
+  python3 - "$zip" "$ts" "$spl" "$sdk" "$type" "https://github.com/$REPO/releases/download/$tag/$name.zip" > "updater/$DEVICE.json.next" <<'EOF'
 import hashlib, json, os, sys
-zip, ts, rtype, url = sys.argv[1:]
+zip, ts, spl, sdk, rtype, url = sys.argv[1:]
 h = hashlib.sha256()
 with open(zip, "rb") as f:
     for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
-print(json.dumps({"response": [{"datetime": int(ts), "filename": os.path.basename(zip),
-    "id": h.hexdigest(), "romtype": rtype, "size": os.path.getsize(zip), "url": url,
-    "version": "24.0"}]}, indent=2))
+print(json.dumps([{
+    "datetime": int(ts),
+    "type": rtype,
+    "version": "24.0",
+    "files": [{
+        "filename": os.path.basename(zip),
+        "os_patch_level": spl,
+        "os_sdk_level": int(sdk),
+        "sha256": h.hexdigest(),
+        "size": os.path.getsize(zip),
+        "url": url,
+    }],
+}], indent=2))
 EOF
   cat "updater/$DEVICE.json.next"
   say "draft GitHub release $tag"
