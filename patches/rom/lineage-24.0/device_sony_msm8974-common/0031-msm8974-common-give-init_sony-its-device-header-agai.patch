@@ -1,0 +1,30 @@
+From 1ff82933d42e68dfc474373095e4b70038ff8f35 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 01:39:24 +0100
+Subject: [PATCH] msm8974-common: give init_sony its device header again
+
+TARGET_SPECIFIC_HEADER_PATH no longer exists in Android 17's build system and is ignored without
+an error. init_sony was built with common-caf's generic init_board_device.h: no LED or vibrator
+paths and DEV_BLOCK_FOTA_NUM = -1. The violet LED never lit and neither Volume Up nor 'reboot
+recovery' could start the recovery in FOTAKernel. Pass the directory through
+BOARD_SONY_INIT_INCLUDE, which init_sony's Android.mk supports.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ BoardConfigCommon.mk | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/BoardConfigCommon.mk b/BoardConfigCommon.mk
+index 5e6efd5..a3f7ac6 100644
+--- a/BoardConfigCommon.mk
++++ b/BoardConfigCommon.mk
+@@ -129,6 +129,9 @@ MAX_EGL_CACHE_KEY_SIZE := 12*1024
+ MAX_EGL_CACHE_SIZE := 2048*1024
+ 
+ # Init configuration for init_sony
++# Android 17's build system silently ignores TARGET_SPECIFIC_HEADER_PATH; without this include
++# init_sony falls back to the generic header (no LEDs, no FOTAKernel) and can't start recovery.
++BOARD_SONY_INIT_INCLUDE := device/sony/msm8974-common/include
+ BOARD_USES_INIT_SONY := true
+ 
+ # Legacy memfd

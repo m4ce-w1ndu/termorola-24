@@ -51,6 +51,16 @@ ota_from_target_files -k "$K/releasekey" --block "$OUT/$NAME-signed-target_files
 echo "== extracting boot and recovery images"
 unzip -p "$OUT/$NAME-signed-target_files.zip" IMAGES/boot.img > "$OUT/$NAME-boot.img"
 unzip -p "$OUT/$NAME-signed-target_files.zip" IMAGES/recovery.img > "$OUT/$NAME-recovery.img"
+echo "== checking that recovery can start and has USB"
+for part in boot recovery; do
+  python3 "$ROOT/scripts/bootimg.py" unpack "$OUT/$NAME-$part.img" "$WORK/c-$part" >/dev/null
+  xz --format=lzma -dc "$WORK/c-$part/ramdisk" > "$WORK/c-$part.cpio"
+done
+need() { grep -aqF -- "$2" "$1" || { echo "refusing: $3"; exit 1; }; }
+need "$WORK/c-boot.cpio" /dev/block/mmcblk0p16 "init_sony in boot.img doesn't know FOTAKernel"
+need "$WORK/c-boot.cpio" led:rgb_red "init_sony in boot.img has no LED paths"
+need "$WORK/c-recovery.cpio" "setprop sys.usb.configfs 0" "recovery doesn't select the android_usb gadget"
+need "$WORK/c-recovery.cpio" "on charger" "recovery would hang when booted in charger mode"
 mkdir -p "$OUT/test-images"
 unzip -p "$OUT/$NAME-signed-target_files.zip" IMAGES/system.img > "$OUT/test-images/system.img"
 rm -f "$OUT/$NAME-signed-target_files.zip"

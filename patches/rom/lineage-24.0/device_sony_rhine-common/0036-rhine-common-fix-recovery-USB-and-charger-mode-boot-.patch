@@ -1,0 +1,41 @@
+From 562080368236b655d4bd71799d9e2f4c8e474369 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 01:39:24 +0100
+Subject: [PATCH] rhine-common: fix recovery USB and charger-mode boot on
+ Android 17
+
+Android 17's init sets sys.usb.configfs to 1 in recovery when it finds a UDC, but the 3.4 kernel
+only has the android_usb gadget, so adb and sideload never came up. Set it back to 0.
+
+The Sony bootloader adds androidboot.mode=charger when the USB cable powered the phone on, also for
+'fastboot boot'. init then triggers charger instead of late-init and recovery hung on the Sony
+logo. Continue with late-init.
+
+Tested on a D5503: with charger mode forced, a RAM-booted recovery reaches the menu and sideload.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ rootdir/init.recovery.qcom.rc | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/rootdir/init.recovery.qcom.rc b/rootdir/init.recovery.qcom.rc
+index 6240aaa..95f9b2c 100644
+--- a/rootdir/init.recovery.qcom.rc
++++ b/rootdir/init.recovery.qcom.rc
+@@ -3,3 +3,16 @@ on init
+     write /sys/class/android_usb/android0/idProduct 6182
+ 
+     setprop sys.usb.ffs.aio_compat 1
++
++    # Termorola: Android 17's init sets sys.usb.configfs to 1 in recovery as soon as it finds a UDC.
++    # The 3.4 kernel only has the legacy android_usb gadget, so adb and sideload need 0.
++    setprop sys.usb.configfs 0
++
++on property:sys.usb.configfs=1
++    setprop sys.usb.configfs 0
++
++# Termorola: the Sony bootloader adds androidboot.mode=charger when the USB cable powered the phone
++# on (as when entering fastboot). init then triggers "charger" instead of "late-init", and recovery
++# hangs on the Sony logo. Continue the normal recovery boot.
++on charger
++    trigger late-init
