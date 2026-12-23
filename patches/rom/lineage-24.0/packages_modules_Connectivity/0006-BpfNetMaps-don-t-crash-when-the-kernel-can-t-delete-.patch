@@ -1,0 +1,71 @@
+From 2aed8743b34d1b137e157822c25e008399378d2f Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 15:02:23 +0100
+Subject: [PATCH] BpfNetMaps: don't crash when the kernel can't delete from
+ trie maps
+
+When only system_server restarted, clearing local_net_access failed with ENOSYS and Android looped.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I37590905bb671443233d960eb5d2be3b75bd4823
+---
+ .../src/com/android/server/BpfNetMaps.java    | 25 +++++++++++++++++--
+ 1 file changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/service/src/com/android/server/BpfNetMaps.java b/service/src/com/android/server/BpfNetMaps.java
+index c1a4799..b8a2d23 100644
+--- a/service/src/com/android/server/BpfNetMaps.java
++++ b/service/src/com/android/server/BpfNetMaps.java
+@@ -54,6 +54,7 @@ import static android.system.OsConstants.ENODEV;
+ import static android.system.OsConstants.ENOENT;
+ import static android.system.OsConstants.ENOMEM;
+ import static android.system.OsConstants.ENOSPC;
++import static android.system.OsConstants.ENOSYS;
+ import static android.system.OsConstants.EOPNOTSUPP;
+ 
+ import static com.android.modules.utils.build.SdkLevel.isAtLeastB;
+@@ -615,6 +616,26 @@ public class BpfNetMaps {
+         }
+     }
+ 
++    /**
++     * Clears an LPM trie map. Kernels before 4.16 can't delete from a trie (ENOSYS): the map is empty
++     * at boot, but not when only system_server restarts, and failing here would crash it in a loop.
++     * On those kernels give the leftover entries the value that a missing entry stands for.
++     */
++    private static <K extends Struct> void clearLpmTrieMap(final IBpfMap<K, Bool> map,
++            final Bool defaultValue) throws ErrnoException {
++        try {
++            map.clear();
++        } catch (ErrnoException e) {
++            if (e.errno != ENOSYS) throw e;
++            Log.w(TAG, "Trie map can't delete entries, resetting them instead");
++            K key = map.getFirstKey();
++            while (key != null) {
++                map.updateEntry(key, defaultValue);
++                key = map.getNextKey(key);
++            }
++        }
++    }
++
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     private static void initBpfMaps(final Dependencies deps) {
+         if (sConfigurationMap == null) {
+@@ -674,7 +695,7 @@ public class BpfNetMaps {
+                     sLocalNetAccessMap = getLocalNetAccessMap();
+                 }
+                 try {
+-                    sLocalNetAccessMap.clear();
++                    clearLpmTrieMap(sLocalNetAccessMap, new Bool(true));
+                 } catch (ErrnoException e) {
+                     throw new IllegalStateException("Failed to initialize local_net_access map", e);
+                 }
+@@ -695,7 +716,7 @@ public class BpfNetMaps {
+                     sLocalNetUidHostAllowlistMap = getLocalNetUidHostAllowlistMap();
+                 }
+                 try {
+-                    sLocalNetUidHostAllowlistMap.clear();
++                    clearLpmTrieMap(sLocalNetUidHostAllowlistMap, new Bool(false));
+                 } catch (ErrnoException e) {
+                     throw new IllegalStateException(
+                             "Failed to initialize local_net_uid_host_allowlist map", e);

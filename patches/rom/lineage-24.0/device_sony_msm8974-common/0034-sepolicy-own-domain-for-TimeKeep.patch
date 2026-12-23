@@ -1,0 +1,36 @@
+From f43c68bce5ec3f4eb43babcb3b80fa022ad49f63 Mon Sep 17 00:00:00 2001
+From: m4ce-w1ndu <16584672+m4ce-w1ndu@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 15:02:23 +0100
+Subject: [PATCH] sepolicy: own domain for TimeKeep
+
+It no longer shares the system uid, so it ran as platform_app and crashed when saving the RTC offset.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ sepolicy/seapp_contexts  | 2 +-
+ sepolicy/timekeep_app.te | 8 ++++++++
+ 2 files changed, 9 insertions(+), 1 deletion(-)
+ create mode 100644 sepolicy/timekeep_app.te
+
+diff --git a/sepolicy/seapp_contexts b/sepolicy/seapp_contexts
+index 5162ba3..ba7bfff 100644
+--- a/sepolicy/seapp_contexts
++++ b/sepolicy/seapp_contexts
+@@ -1,2 +1,2 @@
+ #Add new domain for Timekeep
+-user=system seinfo=platform name=com.sony.timekeep domain=system_app type=system_app_data_file
++user=_app seinfo=platform name=com.sony.timekeep domain=timekeep_app type=app_data_file levelFrom=user
+diff --git a/sepolicy/timekeep_app.te b/sepolicy/timekeep_app.te
+new file mode 100644
+index 0000000..cb5e1f3
+--- /dev/null
++++ b/sepolicy/timekeep_app.te
+@@ -0,0 +1,8 @@
++# TimeKeep no longer shares the system uid, so it needs its own domain to store the RTC offset
++type timekeep_app, domain;
++app_domain(timekeep_app)
++
++allow timekeep_app activity_service:service_manager find;
++set_prop(timekeep_app, timekeep_prop)
++r_dir_file(timekeep_app, sysfs_timekeep)
++r_dir_file(timekeep_app, sysfs_rtc)
