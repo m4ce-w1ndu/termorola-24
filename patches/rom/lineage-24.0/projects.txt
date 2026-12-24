@@ -10,6 +10,7 @@ external/sony/boringssl-compat
 frameworks/av
 frameworks/base
 frameworks/native
+frameworks/opt/telephony
 hardware/interfaces
 hardware/libhardware
 hardware/lineage/interfaces
