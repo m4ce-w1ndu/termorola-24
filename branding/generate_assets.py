@@ -15,6 +15,7 @@ With --tree <lineage-22.2 source tree> also:
       current intro (scripts/mkbootanim.py), then the character jumps out of "termorola"
   device/sony/rhine-common/overlay-termorola-art/.../drawable-nodpi/termorola_welcome.png
   device/sony/rhine-common/overlay-termorola-art/.../drawable-night-nodpi/termorola_welcome.png
+    (then run scripts/mkwelcome.py on that res dir: the setup wizard plays the art as a Lottie file)
 
 Usage: branding/generate_assets.py [--tree src/lineage-22.2]
 """
@@ -244,7 +245,7 @@ def main():
     if args.tree:
         rc = os.path.join(args.tree, "device/sony/rhine-common")
         write_bootanimation(os.path.join(rc, "bootanimation/bootanimation.zip"), part0, part1)
-        write_welcome(os.path.join(rc, "overlay-termorola-art/packages/apps/SetupWizard/res"))
+        write_welcome(os.path.join(rc, "overlay-termorola-art/packages/apps/SetupWizard/app/src/main/res"))
 
 
 if __name__ == "__main__":

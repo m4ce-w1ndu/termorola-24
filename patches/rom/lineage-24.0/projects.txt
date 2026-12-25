@@ -4,6 +4,7 @@ build/make
 build/soong
 device/qcom/sepolicy-legacy
 device/sony/amami
+device/sony/common-caf
 device/sony/msm8974-common
 device/sony/rhine-common
 external/sony/boringssl-compat

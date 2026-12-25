@@ -20,18 +20,18 @@ RENAME = {
         "lineageos_system_label", "lineage_updates", "lineage_version"],
     "packages/apps/LineageParts/res": [
         "lineageparts_title", "privacy_settings_category"],
-    "packages/apps/SetupWizard/res": [
+    "packages/apps/SetupWizard/app/src/main/res": [
         "os_name", "update_recovery_title", "update_recovery_description",
         "update_recovery_setting", "setup_services"],
     "packages/apps/Updater/app/src/main/res": [
-        "export_path", "toast_forced_update_recovery", "header_title_text",
-        "list_build_version", "list_build_version_date", "info_dialog_message"],
+        "export_path", "brand_name", "header_build_version",
+        "list_build_version", "list_build_version_date"],
 }
 # res dir -> {string name: format arguments that are always "LineageOS"}
 # The setup wizard fills these with os_name, but they describe LineageOS's privacy policy and
 # statistics, which stay LineageOS's.
 KEEP_LINEAGE = {
-    "packages/apps/SetupWizard/res": {
+    "packages/apps/SetupWizard/app/src/main/res": {
         "services_pp_explanation": ["1"],
         "services_help_improve_cm": [""],
         "services_metrics_label": ["2", "3"],
@@ -54,6 +54,14 @@ def keep_lineage(body, args):
 
 
 def main(src, out):
+    # A name LineageOS dropped or moved would silently bring its own branding back
+    for resdir in sorted(set(RENAME) | set(KEEP_LINEAGE)):
+        d = os.path.join(src, resdir, "values")
+        text = "".join(open(os.path.join(d, f), encoding="utf-8").read()
+                       for f in os.listdir(d) if f.endswith(".xml"))
+        for name in RENAME.get(resdir, []) + list(KEEP_LINEAGE.get(resdir, {})):
+            if f'<string name="{name}"' not in text:
+                sys.exit(f"{resdir}: no string {name}, update this script")
     if os.path.isdir(out):
         shutil.rmtree(out)
     total = 0
