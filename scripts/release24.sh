@@ -9,7 +9,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd); ROOT=${ROOT#/run/host}
 exec > >(tee "$ROOT/release24.log") 2>&1
 S=$ROOT/src/lineage-24.0
 K=${TERMOROLA_KEYS:-$HOME/.android-certs/termorola}
-VER=${1:-$(date +%Y%m%d)}
+VER=${1:-$(date +%Y%m%d)}; VER=${VER#24.0-}
 OUT=$ROOT/out/release/24.0-$VER
 for c in releasekey platform shared media networkstack sdk_sandbox bluetooth nfc; do
   [ -f "$K/$c.pk8" ] && [ -f "$K/$c.x509.pem" ] || { echo "missing key $K/$c"; exit 1; }
@@ -18,6 +18,10 @@ TF=$(ls -t "$S"/out/target/product/amami/obj/PACKAGING/target_files_intermediate
 [ -n "$TF" ] || { echo "no target-files zip: build with target-files-package first"; exit 1; }
 if unzip -p "$TF" SYSTEM/build.prop | grep -q '^ro.adb.secure=0'; then
   echo "refusing: $TF is a dev build (insecure adb); rebuild with TERMOROLA_RELEASE=1"; exit 1
+fi
+D=$(unzip -p "$TF" SYSTEM/build.prop | sed -n 's/^ro.build.date.utc=//p')
+if [ "$D" != "$(cat "$S/out/build_date.txt")" ]; then
+  echo "refusing: build.prop has an old date ($D), the Updater would not offer this build"; exit 1
 fi
 mkdir -p "$OUT"
 export PATH=$S/out/host/linux-x86/bin:$PATH

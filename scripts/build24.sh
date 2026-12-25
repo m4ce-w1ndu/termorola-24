@@ -13,5 +13,7 @@ source build/envsetup.sh >/dev/null
 lunch lineage_amami-cp2a-userdebug >/dev/null 2>&1 || { echo LUNCH FAILED; exit 1; }
 export USE_CCACHE=1 CCACHE_DIR=$ROOT/src/.ccache CCACHE_EXEC=/usr/bin/ccache
 export SOONG_GOMEMLIMIT_GB=${SOONG_GOMEMLIMIT_GB:-16}
+# The build date alone doesn't regenerate build.prop, and the Updater only offers newer dates
+[ "${TERMOROLA_RELEASE:-}" != 1 ] || rm -f out/soong/.intermediates/build/soong/*-build.prop/android_common/build.prop
 m "$@" 2>&1 | tee "$ROOT/build24.log"
 exit ${PIPESTATUS[0]}
